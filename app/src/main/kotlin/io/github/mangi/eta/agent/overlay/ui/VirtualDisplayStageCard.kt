@@ -45,6 +45,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.unit.sp
@@ -438,6 +439,105 @@ private fun VirtualTouchEffectOverlay(
                 )
             }
         }
+    }
+}
+
+/**
+ * 展开态专用画布：整块区域只铺虚拟屏画面（FillBounds），不带标题、装裱文案或任何按钮。
+ * 点按 / 长按 / 滑动逻辑与画廊视窗完全一致，全部归一化到画面尺寸后交给虚拟屏注入。
+ *
+ * [touchExclusionZone] 用于右下角的 1/4 圆弧缩放手柄：落在该方形死角内的按下事件
+ * 既不消费也不派发，从而保证"手柄是唯一触发 resize 的区域"，画布其余手势行为不变。
+ */
+@Composable
+internal fun VirtualDisplayStageCanvasFill(
+    snapshot: VirtualDisplaySnapshot,
+    accent: Color,
+    onTapCanvas: (Float, Float, Boolean) -> Unit,
+    onSwipeCanvas: (Float, Float, Float, Float, Int) -> Unit,
+    modifier: Modifier = Modifier,
+    touchExclusionZone: Dp = 0.dp,
+) {
+    val surfaceStyle = rememberAgentOverlaySurfaceStyle()
+    val frameShape = RoundedCornerShape(StageCanvasCorner)
+    val borderColor = if (snapshot.userControlling) {
+        accent.copy(alpha = 0.42f)
+    } else {
+        surfaceStyle.stageFrameBorder
+    }
+
+    Box(
+        modifier = modifier
+            .clip(frameShape)
+            .background(surfaceStyle.stageFrameFill)
+            .border(width = 0.75.dp, color = borderColor, shape = frameShape)
+            .pointerInput(snapshot.displayId, snapshot.userControlling, touchExclusionZone) {
+                val exclusionPx = touchExclusionZone.toPx()
+                val touchSlopPx = viewConfiguration.touchSlop
+                val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    if (exclusionPx > 0f &&
+                        down.position.x >= size.width - exclusionPx &&
+                        down.position.y >= size.height - exclusionPx
+                    ) {
+                        // 右下角缩放手柄区：交给手柄处理，画布不接管本次手势。
+                        return@awaitEachGesture
+                    }
+                    down.consume()
+                    val startPos = down.position
+                    val downAt = SystemClock.uptimeMillis()
+                    var lastPos = startPos
+                    var dragged = false
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: event.changes.firstOrNull()
+                        if (change != null) {
+                            lastPos = change.position
+                            if (hypot(lastPos.x - startPos.x, lastPos.y - startPos.y) > touchSlopPx) {
+                                dragged = true
+                            }
+                            change.consume()
+                        }
+                    } while (event.changes.any { it.pressed })
+
+                    val w = size.width.toFloat().coerceAtLeast(1f)
+                    val h = size.height.toFloat().coerceAtLeast(1f)
+                    val elapsed = (SystemClock.uptimeMillis() - downAt).toInt()
+                    if (dragged) {
+                        onSwipeCanvas(
+                            (startPos.x / w).coerceIn(0f, 1f),
+                            (startPos.y / h).coerceIn(0f, 1f),
+                            (lastPos.x / w).coerceIn(0f, 1f),
+                            (lastPos.y / h).coerceIn(0f, 1f),
+                            elapsed.coerceIn(180, 900),
+                        )
+                    } else {
+                        onTapCanvas(
+                            (lastPos.x / w).coerceIn(0f, 1f),
+                            (lastPos.y / h).coerceIn(0f, 1f),
+                            elapsed >= longPressTimeoutMs,
+                        )
+                    }
+                }
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        val frame = snapshot.frame
+        if (frame != null) {
+            Image(
+                bitmap = frame,
+                contentDescription = null,
+                contentScale = ContentScale.FillBounds,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+
+        VirtualTouchEffectOverlay(
+            effect = snapshot.touchEffect,
+            accent = accent,
+        )
     }
 }
 
