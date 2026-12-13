@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.app
 
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -42,6 +43,7 @@ import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.AgentTopBarChatHeader
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.chat.shell.ChatBackgroundLayer
 import io.github.mangi.eta.ui.components.pane.ConversationSidePaneScaffold
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
@@ -240,7 +242,18 @@ internal fun AgentAppShell(
                                 .captureGlassBackdrop(wallpaperBackdrop),
                         )
                     }
-                    content(padding)
+                    // 页面级过渡兜底：route→页面 实际由 miuix NavDisplay 按 entry 驱动
+                    // （见 AgentAppRoot），每个 AgentAppShell 实例的 currentRoute 固定，
+                    // 整页进出场与预测式返回由 NavDisplay 负责。这里仅对内容容器包一层
+                    // Crossfade 兜底，不包裹 NavDisplay，避免干扰导航栈与
+                    // PredictableBackController 的生命周期。
+                    Crossfade(
+                        targetState = currentRoute,
+                        animationSpec = EtaMotion.tweenBase(),
+                        label = "AgentShellPageContent",
+                    ) {
+                        content(padding)
+                    }
                 }
             }
         }
