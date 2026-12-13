@@ -422,45 +422,38 @@ private fun CapsuleResizeHandle(
     val latestResizeStart by rememberUpdatedState(onResizeStart)
     val latestResize by rememberUpdatedState(onResize)
     val latestResizeEnd by rememberUpdatedState(onResizeEnd)
-    val handleView = LocalView.current
+    val resizeRaw = remember { FloatArray(2) }
 
     Canvas(
         modifier = modifier
             .size(CapsuleResizeHandleSize)
-            .pointerInput(Unit) {
-                // 缩放增量同样用屏幕坐标：窗口宽高会跟手变化，局部增量会被
-                // 窗口自身缩放「吃掉」，导致缩放一顿一顿地抖。
-                val viewLoc = IntArray(2)
-                fun screenOf(local: Offset): Offset {
-                    handleView.getLocationOnScreen(viewLoc)
-                    return Offset(local.x + viewLoc[0], local.y + viewLoc[1])
-                }
-                awaitEachGesture {
-                    // 按下立刻 consume：装裱边框手势用 requireUnconsumed = true，
-                    // 因此手柄一旦按下，窗口拖动/收起就不会再接管这次手势。
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    resizing = true
-                    latestResizeStart()
-                    var lastPos = screenOf(down.position)
-                    try {
-                        do {
-                            val event = awaitPointerEvent()
-                            val change = event.changes.firstOrNull { it.id == down.id }
-                            if (change != null) {
-                                val screen = screenOf(change.position)
-                                val delta = screen - lastPos
-                                lastPos = screen
-                                if (delta.x != 0f || delta.y != 0f) {
-                                    latestResize(delta.x, delta.y)
-                                }
-                                change.consume()
-                            }
-                        } while (event.changes.any { it.pressed })
-                    } finally {
+            // 缩放增量用屏幕 raw 坐标：窗口宽高会跟手变化，窗内局部增量会被
+            // 窗口自身缩放「吃掉」形成反馈回路，导致缩放抖动。与拖动同一套机制。
+            .pointerInteropFilter { event ->
+                when (event.actionMasked) {
+                    MotionEvent.ACTION_DOWN -> {
+                        resizeRaw[0] = event.rawX
+                        resizeRaw[1] = event.rawY
+                        resizing = true
+                        latestResizeStart()
+                        true
+                    }
+                    MotionEvent.ACTION_MOVE -> {
+                        val dx = event.rawX - resizeRaw[0]
+                        val dy = event.rawY - resizeRaw[1]
+                        resizeRaw[0] = event.rawX
+                        resizeRaw[1] = event.rawY
+                        if (dx != 0f || dy != 0f) {
+                            latestResize(dx, dy)
+                        }
+                        true
+                    }
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                         resizing = false
                         latestResizeEnd()
+                        true
                     }
+                    else -> false
                 }
             },
     ) {
@@ -490,8 +483,10 @@ private fun CapsuleResizeHandle(
 /**
  * 展开态装裱留白上的窗口手势（移动窗口 / 点击收起 / 长按复位）。
  *
- * 画布与缩放手柄都会在按下时立即 consume，这里用 `awaitFirstDown(requireUnconsumed = true)`，
- * 因此只有落在留白边框上的按下才会被接管，画布与手柄的手势行为完全不受影响。
+ * 用 pointerInteropFilter + MotionEvent.rawX/rawY（屏幕坐标）：窗口自身会跟手平移，
+ * 窗内局部坐标的位移会被窗口自身移动「吃掉」形成反馈回路，表现为拖动抖动/乱跳；
+ * raw 坐标方案与收起态胶囊一致（已验证丝滑）。按下先做区域判定：落在画布或缩放
+ * 手柄内的按下返回 false 让子手势接管，只有装裱留白上的按下才由本处理器接管。
  */
 private fun Modifier.stageFrameTouchHandler(
     onTap: () -> Unit,
@@ -500,67 +495,95 @@ private fun Modifier.stageFrameTouchHandler(
     onDragTotal: (Float, Float) -> Unit,
     onDragEnd: () -> Unit,
 ): Modifier = composed {
+    val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val frameView = LocalView.current
-    // AwaitPointerEventScope 是 @RestrictsSuspension 的，不能在指针作用域里 launch，
-    // 长按计时器挂在组合作用域的协程上，手势结束/取消时立刻 cancel。
-    val timerScope = rememberCoroutineScope()
+    val density = context.resources.displayMetrics.density
+    val frameInsetPx = StageExpandedFrameInset.value * density
+    val handleZonePx = CapsuleResizeHandleZone.value * density
+    val touchSlop = remember(context) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
+    val longPressTimeoutMs = remember { ViewConfiguration.getLongPressTimeout().toLong() }
+    val handler = remember { Handler(Looper.getMainLooper()) }
+    val touchState = remember { CapsuleRawTouchState() }
+
     val latestTap by rememberUpdatedState(onTap)
     val latestLongPress by rememberUpdatedState(onLongPress)
     val latestDragStart by rememberUpdatedState(onDragStart)
     val latestDragTotal by rememberUpdatedState(onDragTotal)
     val latestDragEnd by rememberUpdatedState(onDragEnd)
 
-    this.pointerInput(Unit) {
-        val touchSlopPx = viewConfiguration.touchSlop
-        val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
-        // 拖动总量必须用屏幕坐标：窗口本身会跟手平移，窗内局部坐标的位移
-        // 会被窗口自身移动「吃掉」，形成反馈回路，表现为拖动一顿一顿地抖。
-        val viewLoc = IntArray(2)
-        fun screenOf(local: Offset): Offset {
-            frameView.getLocationOnScreen(viewLoc)
-            return Offset(local.x + viewLoc[0], local.y + viewLoc[1])
-        }
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = true)
-            down.consume()
-            val startPos = screenOf(down.position)
-            var lastPos = startPos
-            var dragged = false
-            var longPressed = false
-            val longPressJob = timerScope.launch {
-                delay(longPressTimeoutMs)
-                longPressed = true
+    val longPressRunnable = remember {
+        Runnable {
+            if (touchState.active && !touchState.dragging && !touchState.longPressTriggered) {
+                touchState.longPressTriggered = true
+                touchState.active = false
                 haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                 latestLongPress()
             }
-            try {
-                do {
-                    val event = awaitPointerEvent()
-                    val change = event.changes.firstOrNull { it.id == down.id }
-                    if (change != null) {
-                        lastPos = screenOf(change.position)
-                        if (!dragged && !longPressed &&
-                            hypot((lastPos.x - startPos.x).toDouble(), (lastPos.y - startPos.y).toDouble()) > touchSlopPx
-                        ) {
-                            longPressJob.cancel()
-                            dragged = true
-                            latestDragStart()
-                        }
-                        if (dragged) {
-                            latestDragTotal(lastPos.x - startPos.x, lastPos.y - startPos.y)
-                        }
-                        change.consume()
-                    }
-                } while (event.changes.any { it.pressed })
-            } finally {
-                longPressJob.cancel()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { handler.removeCallbacks(longPressRunnable) }
+    }
+
+    this.pointerInteropFilter { event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                val w = frameView.width.toFloat()
+                val h = frameView.height.toFloat()
+                val x = event.x
+                val y = event.y
+                val inCanvas = x > frameInsetPx && x < w - frameInsetPx &&
+                    y > frameInsetPx && y < h - frameInsetPx
+                val inHandle = x > w - handleZonePx && y > h - handleZonePx
+                if (inCanvas || inHandle) return@pointerInteropFilter false
+                handler.removeCallbacks(longPressRunnable)
+                touchState.active = true
+                touchState.dragging = false
+                touchState.longPressTriggered = false
+                touchState.downRawX = event.rawX
+                touchState.downRawY = event.rawY
+                handler.postDelayed(longPressRunnable, longPressTimeoutMs)
+                true
             }
-            when {
-                longPressed -> Unit
-                dragged -> latestDragEnd()
-                else -> latestTap()
+            MotionEvent.ACTION_MOVE -> {
+                if (!touchState.active) return@pointerInteropFilter false
+                if (touchState.longPressTriggered) return@pointerInteropFilter true
+                val totalDx = event.rawX - touchState.downRawX
+                val totalDy = event.rawY - touchState.downRawY
+                if (!touchState.dragging && hypot(totalDx.toDouble(), totalDy.toDouble()) > touchSlop) {
+                    handler.removeCallbacks(longPressRunnable)
+                    touchState.dragging = true
+                    latestDragStart()
+                }
+                if (touchState.dragging) {
+                    latestDragTotal(totalDx, totalDy)
+                }
+                true
             }
+            MotionEvent.ACTION_UP -> {
+                val wasActive = touchState.active
+                val didLongPress = touchState.longPressTriggered
+                if (!wasActive && !didLongPress) return@pointerInteropFilter false
+                handler.removeCallbacks(longPressRunnable)
+                val wasDragging = touchState.dragging
+                touchState.reset()
+                if (!didLongPress) {
+                    if (wasDragging) latestDragEnd() else latestTap()
+                }
+                true
+            }
+            MotionEvent.ACTION_CANCEL -> {
+                val wasActive = touchState.active
+                if (!wasActive) return@pointerInteropFilter false
+                handler.removeCallbacks(longPressRunnable)
+                val wasDragging = touchState.dragging
+                touchState.reset()
+                if (wasDragging) latestDragEnd()
+                true
+            }
+            else -> false
         }
     }
 }

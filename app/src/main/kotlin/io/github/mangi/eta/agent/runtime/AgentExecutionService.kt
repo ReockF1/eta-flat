@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.overlay.AgentOverlayStatus
 import io.github.mangi.eta.agent.overlay.localizedText
@@ -65,6 +66,12 @@ internal class AgentExecutionService : Service() {
         ensureForeground(force = true)
         if (intent?.action == ACTION_STOP) {
             stopTasks()
+        } else if (intent?.action == ACTION_PAUSE) {
+            pauseHook?.invoke()
+            refreshNotification()
+        } else if (intent?.action == ACTION_RESUME) {
+            resumeHook?.invoke()
+            refreshNotification()
         } else {
             refreshNotification()
         }
@@ -100,7 +107,25 @@ internal class AgentExecutionService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             }
         } else if (foregroundActive) {
+            // 记录实际刷新时刻并取消待执行的合并刷新，避免尾随 Runnable 重复通知。
+            lastNotifyAtMs = SystemClock.uptimeMillis()
+            pendingDetailRefresh?.let { mainHandler.removeCallbacks(it) }
+            pendingDetailRefresh = null
             getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+        }
+    }
+
+    /** 思考过程刷新至少间隔 2.5 秒；间隔内的更新尾随合并，保证最后一次状态能落到通知。 */
+    private fun refreshNotificationThrottled() {
+        val now = SystemClock.uptimeMillis()
+        val elapsed = now - lastNotifyAtMs
+        if (elapsed >= 2500L) {
+            refreshNotification()
+        } else {
+            pendingDetailRefresh?.let { mainHandler.removeCallbacks(it) }
+            val refresh = Runnable { refreshNotification() }
+            pendingDetailRefresh = refresh
+            mainHandler.postDelayed(refresh, 2500L - elapsed)
         }
     }
 
@@ -134,8 +159,15 @@ internal class AgentExecutionService : Service() {
             this, 1, Intent(this, AgentExecutionService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
+        // 暂停/继续共用一个按钮位：暂停中显示继续，否则显示暂停。
+        val pauseResume = PendingIntent.getService(
+            this, if (runPaused) 3 else 2,
+            Intent(this, AgentExecutionService::class.java).setAction(if (runPaused) ACTION_RESUME else ACTION_PAUSE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
         val taskCount = if (activeRunCount > 0) activeRunCount else leases.count()
         val headline = executionHeadline(this, status, taskCount)
+        val thinking = runDetail.trim().takeLast(160)
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(BRAND_COLOR)
@@ -147,7 +179,15 @@ internal class AgentExecutionService : Service() {
         if (status != null) {
             builder
                 .addAction(Notification.Action.Builder(null, getString(R.string.execution_action_open), open).build())
+                .addAction(
+                    Notification.Action.Builder(
+                        null,
+                        getString(if (runPaused) R.string.execution_action_resume else R.string.execution_action_pause),
+                        pauseResume,
+                    ).build(),
+                )
                 .addAction(Notification.Action.Builder(null, getString(R.string.execution_action_stop), stop).build())
+            if (thinking.isNotEmpty()) builder.setContentText(thinking)
         } else {
             builder
                 .setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount))
@@ -158,7 +198,7 @@ internal class AgentExecutionService : Service() {
         // GUI 运行或虚拟屏微缩镜显示期间退回普通前台通知，避免顶部同时出现两个胶囊冲突。
         if (status != null && !suppressLiveUpdate && Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
             builder
-                .setStyle(Notification.BigTextStyle().bigText(""))
+                .setStyle(Notification.BigTextStyle().bigText(thinking))
                 .setShortCriticalText(status.shortText())
             if (startedAtSnapshot > 0L) {
                 builder
@@ -168,7 +208,7 @@ internal class AgentExecutionService : Service() {
             }
             // 请求方法从 API 36.1 才公开；标准 extra 也可供支持该协议的 API 36 系统读取。
             builder.extras.putBoolean("android.requestPromotedOngoing", true)
-        } else if (status != null) {
+        } else if (status != null && thinking.isEmpty()) {
             builder.setContentText(resources.getQuantityString(R.plurals.execution_summary, taskCount, taskCount))
         }
         return builder.build()
@@ -187,6 +227,8 @@ internal class AgentExecutionService : Service() {
         private const val CHANNEL = "eta_execution"
         private const val NOTIFICATION_ID = 1107
         private const val ACTION_STOP = "io.github.mangi.eta.action.STOP_USER_EXECUTION"
+        private const val ACTION_PAUSE = "io.github.mangi.eta.action.PAUSE_USER_EXECUTION"
+        private const val ACTION_RESUME = "io.github.mangi.eta.action.RESUME_USER_EXECUTION"
         private const val BRAND_COLOR = 0xFF4285F4.toInt()
         private val leases = ExecutionLeaseRegistry()
         private val ownerSequence = AtomicLong()
@@ -200,6 +242,31 @@ internal class AgentExecutionService : Service() {
         private var currentStartedAtEpochMs: Long = 0L
         private var suppressLiveUpdate: Boolean = false
         private var publishedSignature: String? = null
+        @Volatile private var runDetail: String = ""
+        @Volatile private var runPaused: Boolean = false
+        /** 暂停/继续钩子由 AgentRuntimeService 注入；通知按钮只转发，不直接操作 run。 */
+        var pauseHook: (() -> Unit)? = null
+        var resumeHook: (() -> Unit)? = null
+        private var lastNotifyAtMs: Long = 0L
+        private var pendingDetailRefresh: Runnable? = null
+
+        /**
+         * 更新思考过程预览与暂停标记；暂停状态翻转时立即刷新，
+         * 其余流式更新走节流合并，避免把通知更新频率推到系统限流。
+         */
+        fun updateRunDetail(context: Context, detail: String, paused: Boolean) {
+            mainHandler.post {
+                // 全部在主线程串行执行，赋值前的 runPaused 即上次暂停状态。
+                val pausedChanged = paused != runPaused
+                runDetail = detail
+                runPaused = paused
+                if (pausedChanged) {
+                    instance?.takeIf { it.foregroundActive }?.refreshNotification()
+                } else {
+                    instance?.takeIf { it.foregroundActive }?.refreshNotificationThrottled()
+                }
+            }
+        }
 
         /**
          * Agent run 的当前状态，供通知与状态栏胶囊展示；null 表示没有 Agent run 在跑。

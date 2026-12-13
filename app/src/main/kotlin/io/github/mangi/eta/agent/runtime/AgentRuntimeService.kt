@@ -109,6 +109,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
     override fun onCreate() {
         super.onCreate()
+        // 前台通知的暂停/继续按钮转发到本类的 GUI 控制逻辑。
+        AgentExecutionService.pauseHook = { requestPause(displayedRun?.runId) }
+        AgentExecutionService.resumeHook = { guiControl.resumeForUser() }
         activeInstance = this
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
@@ -556,6 +559,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             }
             runCatching {
                 run.overlayState = run.overlayState.applyEvent(event)
+                AgentExecutionService.updateRunDetail(this, run.overlayState.detailText, guiControl.state.value.userPaused)
                 if (displayedRun === run && ownsGui && !run.session.isTerminal) {
                     overlayHost.overlayState = run.overlayState
                     syncActiveRunOverlayVisibility(run)
@@ -900,6 +904,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             "Agent runtime supplement received: index=${event.index}, chars=${event.text.length}"
         )
         run.overlayState = run.overlayState.applyEvent(event)
+        AgentExecutionService.updateRunDetail(this, run.overlayState.detailText, guiControl.state.value.userPaused)
         if (displayedRun === run && guiControl.state.value.ownerRunId == run.runId && !guiControl.state.value.userPaused) {
             overlayHost.overlayState = run.overlayState
         }
@@ -1097,6 +1102,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             startedAtEpochMs = targetRun?.startedAtEpochMs ?: 0L,
             suppressLiveUpdate = guiOverlayActive || allActiveRunsSilent,
         )
+        AgentExecutionService.updateRunDetail(this, targetRun?.overlayState?.detailText.orEmpty(), guiState.userPaused)
     }
 
     private fun isSilentScheduledRun(request: AgentRuntimeWire.RunRequest): Boolean {
