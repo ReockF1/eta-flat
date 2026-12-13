@@ -486,28 +486,6 @@ internal fun FlatConversationRow(
 }
 
 /**
- * 底栏两态槽位。
- *
- * 直接在 Row 作用域里写 AnimatedVisibility 会被解析成 RowScope.AnimatedVisibility，
- * 隐式接收者跨越 Box 边界触发 DSL_SCOPE_VIOLATION；这里放进独立 composable，
- * 用非 Row 作用域调用顶层版本。
- */
-@Composable
-private fun PaneBottomBarSlot(
-    visible: Boolean,
-    content: @Composable () -> Unit,
-) {
-    EtaVisibility(
-        visible = visible,
-        enter = EtaMotion.expandDown(),
-        exit = EtaMotion.shrinkUp(),
-    ) {
-        // EtaMotion：批量态与搜索态互斥切换
-        content()
-    }
-}
-
-/**
  * Grok 式底部操作栏：左侧常驻圆角搜索胶囊，右侧权限与设置两个圆形按钮。
  */
 @Composable
@@ -541,7 +519,7 @@ internal fun FlatPaneBottomBar(
         // 搜索输入框在退出动画结束前保持组合；query 由外部状态持有，文本与焦点不会
         // 因动画中途重建输入框而丢失。
         Box(modifier = Modifier.fillMaxWidth()) {
-            PaneBottomBarSlot(
+            EtaVisibility(
                 visible = selectionMode,
                 enter = EtaMotion.expandDown(),
                 exit = EtaMotion.shrinkUp(),
@@ -633,7 +611,7 @@ internal fun FlatPaneBottomBar(
                     }
                 }
             }
-            PaneBottomBarSlot(
+            EtaVisibility(
                 visible = !selectionMode,
                 enter = EtaMotion.expandDown(),
                 exit = EtaMotion.shrinkUp(),
