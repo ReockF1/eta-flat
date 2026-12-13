@@ -3,18 +3,17 @@ package io.github.mangi.eta.ui.components.chat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -117,6 +116,7 @@ import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.QuotedMessageUi
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.SpeechDictationButton
 import io.github.mangi.eta.ui.components.SpeechInputFeedback
 import io.github.mangi.eta.ui.components.rememberSpeechInput
@@ -270,14 +270,9 @@ internal fun AgentChatInputBar(
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
         AnimatedVisibility(
             visible = queuedMessages.isNotEmpty(),
-            enter = fadeIn(tween(160)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Bottom,
-            ),
-            exit = fadeOut(tween(100)) + shrinkVertically(tween(150)),
+            // EtaMotion：队列条自输入栏向上展开，统一底部滑入/滑出。
+            enter = EtaMotion.slideInFromBottom(),
+            exit = EtaMotion.slideOutToBottom(),
         ) {
             AgentChatQueueStrip(
                 queuedMessages = queuedMessages,
@@ -290,20 +285,9 @@ internal fun AgentChatInputBar(
         }
         AnimatedVisibility(
             visible = pendingFileReferences.isNotEmpty(),
-            enter = fadeIn(tween(180)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Bottom,
-            ),
-            exit = fadeOut(tween(120)) + shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                shrinkTowards = Alignment.Bottom,
-            ),
+            // EtaMotion：文件附件条自输入栏向上展开，统一底部滑入/滑出。
+            enter = EtaMotion.slideInFromBottom(),
+            exit = EtaMotion.slideOutToBottom(),
         ) {
             PendingFileReferenceStrip(
                 references = pendingFileReferences,
@@ -314,20 +298,9 @@ internal fun AgentChatInputBar(
 
         AnimatedVisibility(
             visible = pendingImages.isNotEmpty(),
-            enter = fadeIn(tween(180)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Bottom,
-            ),
-            exit = fadeOut(tween(120)) + shrinkVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMedium,
-                ),
-                shrinkTowards = Alignment.Bottom,
-            ),
+            // EtaMotion：图片附件条自输入栏向上展开，统一底部滑入/滑出。
+            enter = EtaMotion.slideInFromBottom(),
+            exit = EtaMotion.slideOutToBottom(),
         ) {
             PendingImageStrip(
                 images = pendingImages,
@@ -338,14 +311,9 @@ internal fun AgentChatInputBar(
 
         AnimatedVisibility(
             visible = quotedMessage != null && !isEditingMessage,
-            enter = fadeIn(tween(160)) + expandVertically(
-                animationSpec = spring(
-                    dampingRatio = Spring.DampingRatioNoBouncy,
-                    stiffness = Spring.StiffnessMediumLow,
-                ),
-                expandFrom = Alignment.Bottom,
-            ),
-            exit = fadeOut(tween(100)) + shrinkVertically(tween(140)),
+            // EtaMotion：引用条自输入栏向上展开，统一底部滑入/滑出。
+            enter = EtaMotion.slideInFromBottom(),
+            exit = EtaMotion.slideOutToBottom(),
         ) {
             quotedMessage?.let { quote ->
                 QuotedMessageBar(
@@ -358,8 +326,9 @@ internal fun AgentChatInputBar(
 
         AnimatedVisibility(
             visible = isEditingMessage,
-            enter = fadeIn(tween(160)),
-            exit = fadeOut(tween(100)) + shrinkVertically(tween(140)),
+            // EtaMotion：编辑提示行随输入区展开/收起，统一底部滑入/滑出（原进入无方向）。
+            enter = EtaMotion.slideInFromBottom(),
+            exit = EtaMotion.slideOutToBottom(),
         ) {
             Text(
                 text = if (preserveFollowingMessages) {
@@ -499,6 +468,8 @@ internal fun AgentChatInputBar(
                     state = textFieldState,
                     modifier = Modifier
                         .fillMaxWidth()
+                        // EtaMotion：单行↔多行高度变化用跟手弹簧连续过渡，消除跳变。
+                        .animateContentSize(EtaMotion.springSpec())
                         .focusRequester(focusRequester)
                         .onFocusChanged { isInputFocused = it.isFocused }
                         .onPreviewKeyEvent { keyEvent ->
@@ -706,16 +677,23 @@ internal fun AgentChatInputBar(
                                         onAttachFilePath = onAttachFilePath,
                                     )
                                 }
-                                if (isFlatExpanded && availableReasoningEfforts.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    ThinkingEffortChip(
-                                        effort = reasoningEffort,
-                                        options = availableReasoningEfforts,
-                                        enabled = !isStreaming,
-                                        glassBackdrop = glassBackdrop,
-                                        inputContainerTopPx = inputContainerTopPx,
-                                        onEffortChange = onReasoningEffortChange,
-                                    )
+                                // EtaMotion：思考深度胶囊随输入展开淡入/淡出，固定 Layout 内不做尺寸动画以免测量抖动。
+                                AnimatedVisibility(
+                                    visible = isFlatExpanded && availableReasoningEfforts.isNotEmpty(),
+                                    enter = EtaMotion.fadeEnter(),
+                                    exit = EtaMotion.fadeExit(),
+                                ) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        ThinkingEffortChip(
+                                            effort = reasoningEffort,
+                                            options = availableReasoningEfforts,
+                                            enabled = !isStreaming,
+                                            glassBackdrop = glassBackdrop,
+                                            inputContainerTopPx = inputContainerTopPx,
+                                            onEffortChange = onReasoningEffortChange,
+                                        )
+                                    }
                                 }
                             }
                         }
