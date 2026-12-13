@@ -56,6 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.chat.shell.FlatCircleIconButton
 import io.github.mangi.eta.ui.components.chat.shell.FlatChatPalette
 import io.github.mangi.eta.ui.components.chat.shell.rememberFlatChatPalette
@@ -355,8 +356,10 @@ internal fun FlatConversationRow(
     ) {
         AnimatedVisibility(
             visible = selectionMode,
-            enter = expandHorizontally(expandFrom = Alignment.Start) + fadeIn(),
-            exit = shrinkHorizontally(shrinkTowards = Alignment.Start) + fadeOut(),
+            enter = expandHorizontally(EtaMotion.tweenBase(), expandFrom = Alignment.Start) +
+                fadeIn(EtaMotion.tweenFast()),
+            exit = shrinkHorizontally(EtaMotion.tweenFast(), shrinkTowards = Alignment.Start) +
+                fadeOut(EtaMotion.tweenFast()),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 val boxColor = when {
@@ -511,155 +514,182 @@ internal fun FlatPaneBottomBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (selectionMode) {
-            val enabled = selectedCount > 0
-            val moveShape = CircleShape
-            val moveBg = if (enabled) palette.surfaceMuted else palette.surfaceMuted.copy(alpha = 0.55f)
-            val moveFg = if (enabled) palette.textPrimary else palette.textSecondary.copy(alpha = 0.55f)
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 42.dp)
-                    .clip(moveShape)
-                    .background(moveBg, moveShape)
-                    .border(0.6.dp, palette.borderSubtle, moveShape)
-                    .then(
-                        if (enabled) {
-                            Modifier.clickable(onClick = onRequestBatchMove)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+        // 批量管理态与常驻搜索态共用同一块底栏区域：两态各自包在 AnimatedVisibility 中，
+        // 以 Box 叠放，避免过渡期间两套 weight 布局在同一 Row 内互相挤占宽度。
+        // 搜索输入框在退出动画结束前保持组合；query 由外部状态持有，文本与焦点不会
+        // 因动画中途重建输入框而丢失。
+        Box(modifier = Modifier.fillMaxWidth()) {
+            AnimatedVisibility(
+                visible = selectionMode,
+                enter = EtaMotion.expandDown(),
+                exit = EtaMotion.shrinkUp(),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.DriveFileMove,
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp),
-                    tint = moveFg,
-                )
-                Spacer(modifier = Modifier.size(5.dp))
-                Text(
-                    text = stringResource(R.string.project_move_batch_action),
-                    style = MiuixTheme.textStyles.body2.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                    color = moveFg,
-                    maxLines = 1,
-                )
-            }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    val enabled = selectedCount > 0
+                    val moveShape = CircleShape
+                    val moveBg = if (enabled) palette.surfaceMuted else palette.surfaceMuted.copy(alpha = 0.55f)
+                    val moveFg = if (enabled) palette.textPrimary else palette.textSecondary.copy(alpha = 0.55f)
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .heightIn(min = 42.dp)
+                            .clip(moveShape)
+                            .background(moveBg, moveShape)
+                            .border(0.6.dp, palette.borderSubtle, moveShape)
+                            .then(
+                                if (enabled) {
+                                    Modifier.clickable(onClick = onRequestBatchMove)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DriveFileMove,
+                            contentDescription = null,
+                            modifier = Modifier.size(17.dp),
+                            tint = moveFg,
+                        )
+                        Spacer(modifier = Modifier.size(5.dp))
+                        Text(
+                            text = stringResource(R.string.project_move_batch_action),
+                            style = MiuixTheme.textStyles.body2.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                            ),
+                            color = moveFg,
+                            maxLines = 1,
+                        )
+                    }
 
-            val deleteShape = CircleShape
-            val bgColor = if (enabled) {
-                MiuixTheme.colorScheme.error
-            } else {
-                MiuixTheme.colorScheme.error.copy(alpha = 0.25f)
+                    val deleteShape = CircleShape
+                    val bgColor = if (enabled) {
+                        MiuixTheme.colorScheme.error
+                    } else {
+                        MiuixTheme.colorScheme.error.copy(alpha = 0.25f)
+                    }
+                    Row(
+                        modifier = Modifier
+                            .weight(1.25f)
+                            .heightIn(min = 42.dp)
+                            .clip(deleteShape)
+                            .background(bgColor, deleteShape)
+                            .then(
+                                if (enabled) {
+                                    Modifier.clickable(onClick = onRequestBatchDelete)
+                                } else {
+                                    Modifier
+                                },
+                            )
+                            .padding(horizontal = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DeleteOutline,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                            tint = Color.White.copy(alpha = if (enabled) 1f else 0.7f),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text = stringResource(R.string.conversation_batch_delete_action, selectedCount),
+                            style = MiuixTheme.textStyles.body2.copy(
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                            ),
+                            color = Color.White.copy(alpha = if (enabled) 1f else 0.7f),
+                            maxLines = 1,
+                        )
+                    }
+                }
             }
-            Row(
-                modifier = Modifier
-                    .weight(1.25f)
-                    .heightIn(min = 42.dp)
-                    .clip(deleteShape)
-                    .background(bgColor, deleteShape)
-                    .then(
-                        if (enabled) {
-                            Modifier.clickable(onClick = onRequestBatchDelete)
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(horizontal = 14.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.Center,
+            AnimatedVisibility(
+                visible = !selectionMode,
+                enter = EtaMotion.expandDown(),
+                exit = EtaMotion.shrinkUp(),
             ) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = Color.White.copy(alpha = if (enabled) 1f else 0.7f),
-                )
-                Spacer(modifier = Modifier.size(6.dp))
-                Text(
-                    text = stringResource(R.string.conversation_batch_delete_action, selectedCount),
-                    style = MiuixTheme.textStyles.body2.copy(
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    ),
-                    color = Color.White.copy(alpha = if (enabled) 1f else 0.7f),
-                    maxLines = 1,
-                )
-            }
-            return@Row
-        }
-        SearchField(
-            query = query,
-            palette = palette,
-            onSearchChange = onSearchChange,
-            modifier = Modifier.weight(1f),
-        )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    SearchField(
+                        query = query,
+                        palette = palette,
+                        onSearchChange = onSearchChange,
+                        modifier = Modifier.weight(1f),
+                    )
 
-        FlatCircleIconButton(
-            onClick = onOpenPermissions,
-            size = 42.dp,
-            contentDescription = stringResource(
-                if (hasPermissionAttention) {
-                    R.string.conversation_permission_attention
-                } else {
-                    R.string.route_permissions
-                },
-            ),
-            palette = palette,
-            modifier = Modifier.size(42.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Security,
-                contentDescription = null,
-                modifier = Modifier.size(19.dp),
-                tint = palette.textPrimary,
-            )
-            if (hasPermissionAttention) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 8.dp)
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.error, CircleShape),
-                )
-            }
-        }
+                    FlatCircleIconButton(
+                        onClick = onOpenPermissions,
+                        size = 42.dp,
+                        contentDescription = stringResource(
+                            if (hasPermissionAttention) {
+                                R.string.conversation_permission_attention
+                            } else {
+                                R.string.route_permissions
+                            },
+                        ),
+                        palette = palette,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Security,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                            tint = palette.textPrimary,
+                        )
+                        if (hasPermissionAttention) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.error, CircleShape),
+                            )
+                        }
+                    }
 
-        FlatCircleIconButton(
-            onClick = onOpenSettings,
-            size = 42.dp,
-            contentDescription = stringResource(
-                if (hasUpdateAttention) {
-                    R.string.conversation_settings_update_attention
-                } else {
-                    R.string.route_settings
-                },
-            ),
-            palette = palette,
-            modifier = Modifier.size(42.dp),
-        ) {
-            Icon(
-                imageVector = Icons.Rounded.Settings,
-                contentDescription = null,
-                modifier = Modifier.size(19.dp),
-                tint = palette.textPrimary,
-            )
-            if (hasUpdateAttention) {
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 8.dp, end = 8.dp)
-                        .size(7.dp)
-                        .clip(CircleShape)
-                        .background(MiuixTheme.colorScheme.error, CircleShape),
-                )
+                    FlatCircleIconButton(
+                        onClick = onOpenSettings,
+                        size = 42.dp,
+                        contentDescription = stringResource(
+                            if (hasUpdateAttention) {
+                                R.string.conversation_settings_update_attention
+                            } else {
+                                R.string.route_settings
+                            },
+                        ),
+                        palette = palette,
+                        modifier = Modifier.size(42.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = null,
+                            modifier = Modifier.size(19.dp),
+                            tint = palette.textPrimary,
+                        )
+                        if (hasUpdateAttention) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(top = 8.dp, end = 8.dp)
+                                    .size(7.dp)
+                                    .clip(CircleShape)
+                                    .background(MiuixTheme.colorScheme.error, CircleShape),
+                            )
+                        }
+                    }
+                }
             }
         }
     }
