@@ -9,11 +9,13 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -468,8 +470,9 @@ internal fun AgentChatInputBar(
                     state = textFieldState,
                     modifier = Modifier
                         .fillMaxWidth()
-                        // EtaMotion：单行↔多行高度变化用跟手弹簧连续过渡，消除跳变。
-                        .animateContentSize(EtaMotion.springSpec())
+                        // 高度动画统一放在容器级（见下方 Layout/Column 的 animateContentSize）：
+                        // 槽位 0 的宽度约束随展开/收起切换，animateContentSize 放在这里会在约束
+                        // 变化时直接 snap，也感知不到容器结构（单行↔双行）的高度跳变。
                         .focusRequester(focusRequester)
                         .onFocusChanged { isInputFocused = it.isFocused }
                         .onPreviewKeyEvent { keyEvent ->
@@ -622,11 +625,20 @@ internal fun AgentChatInputBar(
                 }
 
                 // 单一固定 Layout：BasicTextField 永远锚定在槽位 0，展开/收起只调整摆放位置，不搬迁组合节点、绝不掉焦点。
+                // EtaMotion：高度动画放在容器级——此处入参约束恒为「宽固定、高宽松」，
+                // 单行↔多行与收起↔展开都是内容测量驱动，弹簧能连续过渡完整高度差。
+                // TopStart 让输入文本始终完整可见，底部操作行随容器长高滑入到位。
+                // 键盘弹起/收起走外层 imePadding（纯平移），不改变本容器测量高度，不会被弹簧拖慢。
                 Layout(
-                    modifier = containerModifier.padding(
-                        horizontal = if (isFlatExpanded) 10.dp else 8.dp,
-                        vertical = if (isFlatExpanded) 8.dp else 6.dp,
-                    ),
+                    modifier = containerModifier
+                        .animateContentSize(
+                            animationSpec = EtaMotion.springSpec(),
+                            alignment = Alignment.TopStart,
+                        )
+                        .padding(
+                            horizontal = if (isFlatExpanded) 10.dp else 8.dp,
+                            vertical = if (isFlatExpanded) 8.dp else 6.dp,
+                        ),
                     content = {
                         // Slot 0: 输入框主体
                         inputBoxContent(
@@ -907,7 +919,10 @@ internal fun AgentChatInputBar(
                 }
             } else {
                 Column(
-                    modifier = containerModifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    // EtaMotion：与 Flat 路径一致，容器级弹簧过渡单行↔多行高度。
+                    modifier = containerModifier
+                        .animateContentSize(EtaMotion.springSpec())
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     inputBoxContent(
                         Modifier
