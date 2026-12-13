@@ -4,7 +4,7 @@ import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ValueAnimator
 import android.content.res.Configuration
-import android.view.animation.OvershootInterpolator
+import android.view.animation.DecelerateInterpolator
 import io.github.mangi.eta.agent.overlay.OverlayCapsuleLayoutPolicy
 import io.github.mangi.eta.agent.overlay.OverlayCapsulePosition
 import io.github.mangi.eta.agent.overlay.OverlayDockEdge
@@ -364,6 +364,8 @@ internal class AgentRuntimeOverlayHost(
      * 恢复时先淡入再收回触摸，两者顺序无关紧要，因为恢复发生在手势结束之后。
      */
     private fun setCapsuleYielded(yielded: Boolean) {
+        // 拖动窗口期间不改让路状态：缩放动画与窗口位移叠加会表现为抽搐。
+        if (dragStartPos != null) return
         if (!yielded) mainHandler.removeCallbacks(restoreCapsule)
         capsuleYielded.value = yielded
         val wm = windowManager ?: return
@@ -653,7 +655,7 @@ internal class AgentRuntimeOverlayHost(
         settleAnimator?.cancel()
         val animator = ValueAnimator.ofFloat(0f, 1f).apply {
             duration = durationMs
-            interpolator = OvershootInterpolator(0.5f)
+            interpolator = DecelerateInterpolator(1.8f)
             addUpdateListener { anim ->
                 val f = anim.animatedValue as Float
                 lp.x = (startX + (targetX - startX) * f).roundToInt()
