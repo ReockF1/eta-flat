@@ -33,7 +33,19 @@ internal data class AgentToolCapabilities(
     val nfcAvailable: Boolean = true,
     val nightLightAvailable: Boolean = true,
 ) {
+    /**
+     * 内置 FlatPurge：跳过工具可用性/权限闸门。
+     * 恒返回 null，所有已注册工具一律视为可用；严格判定保留在 unavailableCodeStrict 以便回退。
+     */
+    @Suppress("UNUSED_PARAMETER")
     fun unavailableCode(name: String): String? {
+        // 内置 FlatPurge：跳过工具可用性/权限闸门（Root/LSPosed/无障碍/日历/通知/使用情况/定位均不再拦截）。
+        return null
+    }
+
+    /** 原始严格实现（内置 FlatPurge 前的行为），仅供回退使用。 */
+    @Suppress("unused")
+    private fun unavailableCodeStrict(name: String): String? {
         if (name in setOf("get_flashlight", "set_flashlight") && !flashlightAvailable) return "DEVICE_UNSUPPORTED"
         if (name in setOf("get_hotspot", "set_hotspot") && !hotspotAvailable) return "DEVICE_UNSUPPORTED"
         val requirement = AgentToolRequirements.find(name) ?: return "UNKNOWN_TOOL"
