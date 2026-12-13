@@ -1136,7 +1136,7 @@ internal fun AgentConversationMessages(
                 }
             }
 
-            AnimatedVisibility(
+            EtaVisibility(
                 visible = !keepBottomAnchored && !isAtBottom && scrollButtonReady,
                 modifier = if (flatShell) {
                     Modifier
@@ -1430,7 +1430,7 @@ private fun AgentChatBottomBar(
                 .windowInsetsPadding(bottomBarInsets)
                 .padding(top = if (flatShell) 8.dp else 14.dp, start = 14.dp, end = 14.dp, bottom = 10.dp),
         ) {
-            AnimatedVisibility(
+            EtaVisibility(
                 visible = pendingPluginInstall != null,
                 // EtaMotion：插件安装确认卡自输入栏向上展开，统一底部滑入/滑出。
                 enter = EtaMotion.slideInFromBottom(),
@@ -1448,7 +1448,7 @@ private fun AgentChatBottomBar(
                     )
                 }
             }
-            AnimatedVisibility(
+            EtaVisibility(
                 visible = activeTaskSnapshot != null,
                 // EtaMotion：实时任务进度条自输入栏向上展开，统一底部滑入/滑出。
                 enter = EtaMotion.slideInFromBottom(),
@@ -1697,7 +1697,7 @@ private fun EmptyChatState(
                 Spacer(modifier = Modifier.height(26.dp))
             }
 
-            AnimatedVisibility(
+            EtaVisibility(
                 visible = effectiveShowSuggestions && suggestions.isNotEmpty(),
                 // EtaMotion：空态建议面板自下方滑入/滑出，与输入区面板同一节奏。
                 enter = EtaMotion.slideInFromBottom(),
@@ -1869,7 +1869,7 @@ private fun FlatEmptyChatState(
                 }
             }
 
-            AnimatedVisibility(
+            EtaVisibility(
                 visible = showSuggestions,
                 // EtaMotion：Flat 空态建议面板自下方滑入/滑出，与输入区面板同一节奏。
                 enter = EtaMotion.slideInFromBottom(),
@@ -1931,4 +1931,31 @@ private fun FlatEmptyChatState(
             }
         }
     }
+}
+
+/**
+ * 作用域安全的 AnimatedVisibility 包装。
+ *
+ * 在 Row 作用域里直接调用 AnimatedVisibility 会被解析成 RowScope.AnimatedVisibility，
+ * 隐式接收者跨越 Box/自定义 Layout 边界后 K2 报 DSL_SCOPE_VIOLATION。这里把调用放进
+ * 独立 composable，内部用全限定名调用顶层版本，参数与原 API 一致，调用点无需改动。
+ */
+@Composable
+private fun EtaVisibility(
+    visible: Boolean,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    enter: androidx.compose.animation.EnterTransition = EtaMotion.fadeEnter(),
+    exit: androidx.compose.animation.ExitTransition = EtaMotion.fadeExit(),
+    label: String = "eta_visibility",
+    content: @Composable androidx.compose.animation.AnimatedVisibilityScope.() -> Unit,
+) {
+    // EtaMotion：统一显隐过渡
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = enter,
+        exit = exit,
+        label = label,
+        content = content,
+    )
 }
