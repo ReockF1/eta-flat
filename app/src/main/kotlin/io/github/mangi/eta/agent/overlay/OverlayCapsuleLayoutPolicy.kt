@@ -25,6 +25,10 @@ internal data class OverlayNormalizedPosition(
  * - 安全区钳位：避免拖进状态栏挖孔或底部手势条内部。
  * - 贴边收耳停靠：拖至左右屏幕边缘超出阈值后自动吸附成半隐状态耳，释放底层页面按钮点击区。
  * - 自适应展开方向：屏幕上半区向下展开，下半区（或贴近底部安全区时）向上展开，始终完整留在可视区内。
+ *
+ * 注意：本策略不推导任何尺寸。展开态窗口宽高是代码里的固定绝对常量（dp，与屏幕比例无关），
+ * 由调用方（AgentRuntimeOverlayHost）算出像素后作为 windowWidthPx / windowHeightPx 传入，
+ * 这里只负责把位置 clamp 进安全区，不按屏幕宽高比例缩放窗口。
  */
 internal object OverlayCapsuleLayoutPolicy {
 
@@ -149,7 +153,7 @@ internal object OverlayCapsuleLayoutPolicy {
         val downwardBottom = anchorYPx + expandedHeightPx
         if (downwardBottom <= usableBottom) {
             val anchorCenter = anchorYPx + collapsedHeightPx / 2f
-            return anchorCenter > screenHeightPx * 0.62f &&
+            return anchorCenter > screenHeightPx * EXPAND_UPWARD_ANCHOR_RATIO &&
                 (anchorYPx + collapsedHeightPx - expandedHeightPx) >= 0
         }
         return true
@@ -233,4 +237,10 @@ internal object OverlayCapsuleLayoutPolicy {
             }
         }
     }
+
+    /**
+     * 展开方向判定的锚点中心阈值（屏幕高度比例）。
+     * 仅用于决定向上还是向下展开，绝不参与窗口尺寸计算——展开尺寸是固定绝对常量。
+     */
+    private const val EXPAND_UPWARD_ANCHOR_RATIO = 0.62f
 }
