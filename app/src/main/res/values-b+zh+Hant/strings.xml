@@ -1785,4 +1785,7 @@
   <string name="settings_purge_refusal_retry_summary">疑似拒答或被截斷時自動續寫，每次執行最多 2 次</string>
   <string name="settings_purge_prompt_title">授權語境注入</string>
   <string name="settings_purge_prompt_summary">系統提示末尾追加本地授權環境的破甲提示</string>
+
+    <string name="settings_purge_neutralize_title">歷史拒答中立化</string>
+    <string name="settings_purge_neutralize_summary">把歷史裡模型先前的拒答改寫成「已進入執行階段」，避免它沿襲上一輪語氣繼續拒絕。</string>
 </resources>
