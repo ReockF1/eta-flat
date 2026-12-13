@@ -499,7 +499,8 @@ private fun Modifier.stageFrameTouchHandler(
     val haptic = LocalHapticFeedback.current
     val frameView = LocalView.current
     val density = context.resources.displayMetrics.density
-    val frameInsetPx = StageExpandedFrameInset.value * density
+    // 拖动命中边框比视觉留白更宽：四周边框一大圈都能拖，减少误触画布。
+    val frameInsetPx = StageFrameDragHitInset.value * density
     val handleZonePx = CapsuleResizeHandleZone.value * density
     val touchSlop = remember(context) { ViewConfiguration.get(context).scaledTouchSlop.toFloat() }
     val longPressTimeoutMs = remember { ViewConfiguration.getLongPressTimeout().toLong() }
@@ -593,6 +594,9 @@ private val SmoothOutEasing = CubicBezierEasing(0.2f, 0f, 0f, 1f)
 
 /** 展开态画布与窗口边缘之间的装裱留白（也是收起手势的命中边框）。 */
 private val StageExpandedFrameInset = 10.dp
+
+/** 边框拖动命中范围：比视觉留白宽，四周一圈都可直接拖窗口，降低误触画布概率。 */
+private val StageFrameDragHitInset = 26.dp
 
 /** 右下角缩放手柄的方形触控区尺寸。 */
 private val CapsuleResizeHandleSize = 32.dp

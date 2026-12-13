@@ -768,21 +768,16 @@ internal class AgentRuntimeOverlayHost(
         }
     }
 
-    /** 宽 200dp–(屏宽-32dp)、高 300dp–(屏高-96dp)；屏幕过窄时以下限优先。 */
+    /** 长宽限制已取消：可自由拉伸；仅保留防无效窗口的最小尺寸与屏幕物理上限。 */
     private fun clampStageSizePx(
         widthPx: Int,
         heightPx: Int,
         bounds: ScreenBoundsInfo,
     ): CapsulePixelSize {
-        val minWidth = dpToPx(CAPSULE_EXPANDED_MIN_WIDTH_DP)
-        val minHeight = dpToPx(CAPSULE_EXPANDED_MIN_HEIGHT_DP)
-        val maxWidth = (bounds.widthHeightFirst - dpToPx(CAPSULE_EXPANDED_MAX_SCREEN_INSET_WIDTH_DP))
-            .coerceAtLeast(minWidth)
-        val maxHeight = (bounds.widthHeightSecond - dpToPx(CAPSULE_EXPANDED_MAX_SCREEN_INSET_HEIGHT_DP))
-            .coerceAtLeast(minHeight)
+        val floor = dpToPx(CAPSULE_STAGE_SIZE_FLOOR_DP)
         return CapsulePixelSize(
-            width = widthPx.coerceIn(minWidth, maxWidth),
-            height = heightPx.coerceIn(minHeight, maxHeight),
+            width = widthPx.coerceIn(floor, bounds.widthHeightFirst.coerceAtLeast(floor)),
+            height = heightPx.coerceIn(floor, bounds.widthHeightSecond.coerceAtLeast(floor)),
         )
     }
 
@@ -1107,11 +1102,8 @@ internal class AgentRuntimeOverlayHost(
         const val CAPSULE_EXPANDED_WIDTH_DP = 300
         const val CAPSULE_EXPANDED_HEIGHT_DP = 560
 
-        /** 手柄 resize 范围：宽 200dp–(屏宽-32dp)，高 300dp–(屏高-96dp)。 */
-        const val CAPSULE_EXPANDED_MIN_WIDTH_DP = 200
-        const val CAPSULE_EXPANDED_MIN_HEIGHT_DP = 300
-        const val CAPSULE_EXPANDED_MAX_SCREEN_INSET_WIDTH_DP = 32
-        const val CAPSULE_EXPANDED_MAX_SCREEN_INSET_HEIGHT_DP = 96
+        /** 自由缩放的最小防崩溃尺寸；长宽上限已取消（仅屏幕物理上限）。 */
+        const val CAPSULE_STAGE_SIZE_FLOOR_DP = 88
 
         const val CAPSULE_DOCKED_WIDTH_DP = 36
         const val CAPSULE_DOCKED_HEIGHT_DP = 76
