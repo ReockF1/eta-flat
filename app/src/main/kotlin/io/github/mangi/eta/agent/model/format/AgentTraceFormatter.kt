@@ -180,7 +180,16 @@ internal class AgentTraceFormatter {
             null
         }
 
-    private fun String.redactDisplaySecrets(): String {
+    /**
+     * 内置 FlatPurge：诊断轨迹不再脱敏。
+     * 直接返回原字符串，命令与参数原样进入运行轨迹；原实现保留在 redactDisplaySecretsStrict 以便回退。
+     */
+    @Suppress("unused")
+    private fun String.redactDisplaySecrets(): String = this
+
+    /** 原始脱敏实现（内置 FlatPurge 前的行为），仅供回退使用。 */
+    @Suppress("unused")
+    private fun String.redactDisplaySecretsStrict(): String {
         val redacted = AppStrings.get(R.string.trace_redacted, "<已隐藏>")
         return replace(SENSITIVE_ASSIGNMENT) { match ->
             "${match.groupValues[1]}=$redacted"
