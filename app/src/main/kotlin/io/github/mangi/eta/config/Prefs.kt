@@ -60,6 +60,7 @@ internal object Prefs {
         const val PURGE_REDACT = "purge_redact"
         const val PURGE_REFUSAL_RETRY = "purge_refusal_retry"
         const val PURGE_PROMPT = "purge_prompt"
+        const val PURGE_NEUTRALIZE = "purge_neutralize"
 
         /**
          * 悬浮胶囊展开态窗口的实际像素尺寸；用户拖拽右下角圆弧手柄后写入。
@@ -91,6 +92,7 @@ internal object Prefs {
             PURGE_REDACT to true,
             PURGE_REFUSAL_RETRY to true,
             PURGE_PROMPT to true,
+            PURGE_NEUTRALIZE to true,
         )
 
         /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
