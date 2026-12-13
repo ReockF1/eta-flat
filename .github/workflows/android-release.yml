@@ -60,7 +60,8 @@ jobs:
         uses: ./.github/actions/setup-build
 
       - name: 还原发布证书
-        env:
+        env:       
+          continue-on-error: true
           ETA_RELEASE_KEYSTORE_BASE64: ${{ secrets.ETA_RELEASE_KEYSTORE_BASE64 }}
           ETA_RELEASE_STORE_PASSWORD: ${{ secrets.ETA_RELEASE_STORE_PASSWORD }}
           ETA_RELEASE_KEY_ALIAS: ${{ secrets.ETA_RELEASE_KEY_ALIAS }}
