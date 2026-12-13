@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.components.pane
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -87,6 +86,7 @@ import top.yukonga.miuix.kmp.material.GlassShadows
 import top.yukonga.miuix.kmp.material.GlassShape
 import top.yukonga.miuix.kmp.material.isRuntimeShaderSupported
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.StatusWarning
 import io.github.mangi.eta.ui.components.TopBarBackdrop
 import io.github.mangi.eta.ui.components.color
@@ -349,7 +349,7 @@ internal fun ConversationPaneBottomDock(
 
     val buttonsProgress by animateFloatAsState(
         targetValue = if (searchExpanded) 0f else 1f,
-        animationSpec = spring(dampingRatio = 0.88f, stiffness = 360f),
+        animationSpec = EtaMotion.springSpec(),
         label = "PaneDockButtonsProgress",
     )
 
@@ -422,8 +422,10 @@ internal fun ConversationPaneBottomDock(
                                 trailingIcon = {
                                     AnimatedVisibility(
                                         visible = query.isNotEmpty(),
-                                        enter = fadeIn() + scaleIn(initialScale = 0.8f),
-                                        exit = fadeOut() + scaleOut(targetScale = 0.8f),
+                                        enter = fadeIn(EtaMotion.tweenFast()) +
+                                            scaleIn(EtaMotion.tweenFast(), initialScale = 0.8f),
+                                        exit = fadeOut(EtaMotion.tweenFast()) +
+                                            scaleOut(EtaMotion.tweenFast(), targetScale = 0.8f),
                                     ) {
                                         Box(
                                             modifier = Modifier
