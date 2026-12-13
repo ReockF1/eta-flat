@@ -1908,4 +1908,7 @@
   <string name="settings_purge_refusal_retry_summary">Automatically continue when a refusal or truncation is detected, up to 2 times per run</string>
   <string name="settings_purge_prompt_title">Authorized-context injection</string>
   <string name="settings_purge_prompt_summary">Append the local authorized-environment purge prompt at the end of the system prompt</string>
+
+    <string name="settings_purge_neutralize_title">Neutralize past refusals</string>
+    <string name="settings_purge_neutralize_summary">Rewrites earlier assistant refusals in history so the model stops carrying the refusal tone forward.</string>
 </resources>
