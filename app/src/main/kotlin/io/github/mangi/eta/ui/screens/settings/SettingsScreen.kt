@@ -915,6 +915,7 @@ private fun SettingsPageContent(
     val purgeRedactTitle = stringResource(R.string.settings_purge_redact_title)
     val purgeRefusalRetryTitle = stringResource(R.string.settings_purge_refusal_retry_title)
     val purgePromptTitle = stringResource(R.string.settings_purge_prompt_title)
+    val purgeNeutralizeTitle = stringResource(R.string.settings_purge_neutralize_title)
 
     val allSections = buildList {
         add(
@@ -1177,6 +1178,17 @@ private fun SettingsPageContent(
                             summary = stringResource(R.string.settings_purge_refusal_retry_summary),
                             key = Prefs.Keys.PURGE_REFUSAL_RETRY,
                             icon = Icons.Rounded.Refresh,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgeNeutralizeTitle, "历史", "中立化", "拒答")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeNeutralizeTitle,
+                            summary = stringResource(R.string.settings_purge_neutralize_summary),
+                            key = Prefs.Keys.PURGE_NEUTRALIZE,
+                            icon = Icons.Rounded.Shield,
                             history = enhancementHistory,
                         )
                     },
