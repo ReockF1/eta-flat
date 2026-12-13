@@ -15,6 +15,7 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -31,13 +32,12 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
-import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.lifecycle.Lifecycle
@@ -225,92 +225,85 @@ fun ConversationSidePaneScaffold(
                 ),
             contentAlignment = AbsoluteAlignment.TopLeft,
         ) {
-            // 两个槽位并排测量和放置，由同一位移推移；不在聊天内容下面叠放侧栏。
-            // 侧栏保留组合，避免每次起手重新创建列表和搜索框。
-            Layout(
-                modifier = Modifier.fillMaxSize(),
-                content = {
-                    ConversationPanePanel(
-                        state = state,
-                        width = paneWidth,
-                        listState = panelListState,
-                        isRevealed = isRevealed,
-                        activeModelLabel = activeModelLabel,
-                        hasPermissionAttention = hasPermissionAttention,
-                        hasUpdateAttention = hasUpdateAttention,
-                        onSearchChange = onSearchChange,
-                        onNewConversation = onNewConversation,
-                        onConversationSelected = onConversationSelected,
-                        onConversationTogglePin = onConversationTogglePin,
-                        onConversationRename = onConversationRename,
-                        onConversationExport = onConversationExport,
-                        onConversationDelete = onConversationDelete,
-                        onConversationsBatchDelete = onConversationsBatchDelete,
-                        onCreateProject = onCreateProject,
-                        onProjectNewConversation = onProjectNewConversation,
-                        onProjectEdit = onProjectEdit,
-                        onProjectDelete = onProjectDelete,
-                        onConversationMoveToProject = onConversationMoveToProject,
-                        onConversationRemoveFromProject = onConversationRemoveFromProject,
-                        onConversationsMoveToProject = onConversationsMoveToProject,
-                        onOpenSettings = onOpenSettings,
-                        onOpenModelProviders = onOpenModelProviders,
-                        onOpenTools = onOpenTools,
-                        onOpenSkills = onOpenSkills,
-                        onOpenScheduledTasks = onOpenScheduledTasks,
-                        onOpenCharacters = onOpenCharacters,
-                        onOpenPermissions = onOpenPermissions,
-                        modifier = Modifier
-                            .focusProperties { onEnter = { if (!isRevealed) cancelFocusChange() } }
-                            .focusGroup()
-                            .then(if (!isRevealed) Modifier.clearAndSetSemantics {} else Modifier),
-                    )
-                    Box(
-                        modifier = Modifier.fillMaxSize()
-                            .drawWithContent {
-                                drawContent()
-                                val progress = conversationPaneMotion(paneDragState.offset, paneWidthPx).progress
-                                drawRect(Color.Black, alpha = ConversationPaneMetrics.ChatScrimAlpha * progress)
-                            }
-                            .background(MiuixTheme.colorScheme.background),
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .focusProperties {
-                                    onEnter = { if (isRevealed) cancelFocusChange() }
-                                }
-                                .focusGroup()
-                                .then(if (isRevealed) Modifier.clearAndSetSemantics {} else Modifier),
-                        ) {
-                            content()
-                        }
-                        if (isRevealed) {
-                            Box(
-                                modifier = Modifier.fillMaxSize().clickable(
-                                    interactionSource = null,
-                                    indication = null,
-                                    onClickLabel = stringResource(R.string.action_close),
-                                    onClick = closePane,
-                                ),
-                            )
-                        }
+            // 聊天舞台先绘制且始终按 0 位移铺满：侧栏展开时只在其上方叠加浮层，
+            // 聊天内容的宽度与位置完全不变，不触发消息列表、顶栏和输入框重新布局。
+            Box(
+                modifier = Modifier.fillMaxSize()
+                    .drawWithContent {
+                        drawContent()
+                        val progress = conversationPaneMotion(paneDragState.offset, paneWidthPx).progress
+                        drawRect(Color.Black, alpha = ConversationPaneMetrics.ChatScrimAlpha * progress)
                     }
-                },
-            ) { measurables, constraints ->
-                val panel = measurables[0].measure(
-                    Constraints.fixed(paneWidthPx.fastRoundToInt(), constraints.maxHeight),
-                )
-                val page = measurables[1].measure(
-                    Constraints.fixed(constraints.maxWidth, constraints.maxHeight),
-                )
-                layout(constraints.maxWidth, constraints.maxHeight) {
-                    // 物理左侧是会话区；不随 RTL 改变两个槽位的关系。
-                    val motion = conversationPaneMotion(paneDragState.offset, paneWidthPx)
-                    val offset = motion.foregroundOffset.fastRoundToInt()
-                    panel.placeWithLayer(offset - panel.width, 0)
-                    page.placeWithLayer(offset, 0)
+                    .background(MiuixTheme.colorScheme.background),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .focusProperties {
+                            onEnter = { if (isRevealed) cancelFocusChange() }
+                        }
+                        .focusGroup()
+                        .then(if (isRevealed) Modifier.clearAndSetSemantics {} else Modifier),
+                ) {
+                    content()
+                }
+                // 半透明遮罩的点击层：展开（含拖动未稳定）时吃掉聊天区全部点击，
+                // 既保证不穿透到浮层下面的消息列表与输入框，也作为点击遮罩关闭的入口。
+                if (isRevealed) {
+                    Box(
+                        modifier = Modifier.fillMaxSize().clickable(
+                            interactionSource = null,
+                            indication = null,
+                            onClickLabel = stringResource(R.string.action_close),
+                            onClick = closePane,
+                        ),
+                    )
                 }
             }
+            // 侧栏作为浮层叠在聊天舞台之上，只有它自己发生位移（0 → -paneWidth），
+            // 聊天区不参与布局位移；offset 用 lambda 版本只改放置阶段，不重新测量。
+            // 侧栏保留组合，避免每次起手重新创建列表和搜索框。
+            ConversationPanePanel(
+                state = state,
+                width = paneWidth,
+                listState = panelListState,
+                isRevealed = isRevealed,
+                activeModelLabel = activeModelLabel,
+                hasPermissionAttention = hasPermissionAttention,
+                hasUpdateAttention = hasUpdateAttention,
+                onSearchChange = onSearchChange,
+                onNewConversation = onNewConversation,
+                onConversationSelected = onConversationSelected,
+                onConversationTogglePin = onConversationTogglePin,
+                onConversationRename = onConversationRename,
+                onConversationExport = onConversationExport,
+                onConversationDelete = onConversationDelete,
+                onConversationsBatchDelete = onConversationsBatchDelete,
+                onCreateProject = onCreateProject,
+                onProjectNewConversation = onProjectNewConversation,
+                onProjectEdit = onProjectEdit,
+                onProjectDelete = onProjectDelete,
+                onConversationMoveToProject = onConversationMoveToProject,
+                onConversationRemoveFromProject = onConversationRemoveFromProject,
+                onConversationsMoveToProject = onConversationsMoveToProject,
+                onOpenSettings = onOpenSettings,
+                onOpenModelProviders = onOpenModelProviders,
+                onOpenTools = onOpenTools,
+                onOpenSkills = onOpenSkills,
+                onOpenScheduledTasks = onOpenScheduledTasks,
+                onOpenCharacters = onOpenCharacters,
+                onOpenPermissions = onOpenPermissions,
+                modifier = Modifier
+                    // 浮层只做自身平移：0（展开，贴左边缘）→ -paneWidth（收起，移出屏幕左侧）。
+                    // offset 的 lambda 版本只在放置阶段生效，不会重新测量浮层，也不会牵动聊天舞台。
+                    // 本应用未声明 supportsRtl，布局方向恒为 LTR，因此这里不会有 RTL 镜像位移。
+                    .offset {
+                        val motion = conversationPaneMotion(paneDragState.offset, paneWidthPx)
+                        IntOffset(motion.panelOffset.fastRoundToInt(), 0)
+                    }
+                    .focusProperties { onEnter = { if (!isRevealed) cancelFocusChange() } }
+                    .focusGroup()
+                    .then(if (!isRevealed) Modifier.clearAndSetSemantics {} else Modifier),
+            )
         }
         if (fallbackTopLayer != null) {
             TopLayerHost(fallbackTopLayer)
