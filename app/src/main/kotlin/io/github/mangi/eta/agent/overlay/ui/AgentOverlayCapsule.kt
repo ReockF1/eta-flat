@@ -53,6 +53,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.pointerInteropFilter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.agent.overlay.OverlayDockEdge
 import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplaySnapshot
@@ -421,11 +422,19 @@ private fun CapsuleResizeHandle(
     val latestResizeStart by rememberUpdatedState(onResizeStart)
     val latestResize by rememberUpdatedState(onResize)
     val latestResizeEnd by rememberUpdatedState(onResizeEnd)
+    val handleView = LocalView.current
 
     Canvas(
         modifier = modifier
             .size(CapsuleResizeHandleSize)
             .pointerInput(Unit) {
+                // 缩放增量同样用屏幕坐标：窗口宽高会跟手变化，局部增量会被
+                // 窗口自身缩放「吃掉」，导致缩放一顿一顿地抖。
+                val viewLoc = IntArray(2)
+                fun screenOf(local: Offset): Offset {
+                    handleView.getLocationOnScreen(viewLoc)
+                    return Offset(local.x + viewLoc[0], local.y + viewLoc[1])
+                }
                 awaitEachGesture {
                     // 按下立刻 consume：装裱边框手势用 requireUnconsumed = true，
                     // 因此手柄一旦按下，窗口拖动/收起就不会再接管这次手势。
@@ -433,14 +442,15 @@ private fun CapsuleResizeHandle(
                     down.consume()
                     resizing = true
                     latestResizeStart()
-                    var lastPos = down.position
+                    var lastPos = screenOf(down.position)
                     try {
                         do {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id }
                             if (change != null) {
-                                val delta = change.position - lastPos
-                                lastPos = change.position
+                                val screen = screenOf(change.position)
+                                val delta = screen - lastPos
+                                lastPos = screen
                                 if (delta.x != 0f || delta.y != 0f) {
                                     latestResize(delta.x, delta.y)
                                 }
@@ -491,6 +501,7 @@ private fun Modifier.stageFrameTouchHandler(
     onDragEnd: () -> Unit,
 ): Modifier = composed {
     val haptic = LocalHapticFeedback.current
+    val frameView = LocalView.current
     // AwaitPointerEventScope 是 @RestrictsSuspension 的，不能在指针作用域里 launch，
     // 长按计时器挂在组合作用域的协程上，手势结束/取消时立刻 cancel。
     val timerScope = rememberCoroutineScope()
@@ -503,10 +514,17 @@ private fun Modifier.stageFrameTouchHandler(
     this.pointerInput(Unit) {
         val touchSlopPx = viewConfiguration.touchSlop
         val longPressTimeoutMs = viewConfiguration.longPressTimeoutMillis
+        // 拖动总量必须用屏幕坐标：窗口本身会跟手平移，窗内局部坐标的位移
+        // 会被窗口自身移动「吃掉」，形成反馈回路，表现为拖动一顿一顿地抖。
+        val viewLoc = IntArray(2)
+        fun screenOf(local: Offset): Offset {
+            frameView.getLocationOnScreen(viewLoc)
+            return Offset(local.x + viewLoc[0], local.y + viewLoc[1])
+        }
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = true)
             down.consume()
-            val startPos = down.position
+            val startPos = screenOf(down.position)
             var lastPos = startPos
             var dragged = false
             var longPressed = false
@@ -521,7 +539,7 @@ private fun Modifier.stageFrameTouchHandler(
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id }
                     if (change != null) {
-                        lastPos = change.position
+                        lastPos = screenOf(change.position)
                         if (!dragged && !longPressed &&
                             hypot((lastPos.x - startPos.x).toDouble(), (lastPos.y - startPos.y).toDouble()) > touchSlopPx
                         ) {

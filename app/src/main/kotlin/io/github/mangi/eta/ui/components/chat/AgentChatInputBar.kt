@@ -6,6 +6,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
@@ -380,6 +381,13 @@ internal fun AgentChatInputBar(
             pendingFileReferences.isNotEmpty() ||
             isEditingMessage ||
             isHoldingSpeech
+        // 展开/收起连续进度：布局按它在「单行居中」与「上下两行」之间插值，
+        // 避免收起瞬间切换排布、旧高度未缩完导致按钮「往上跑」。
+        val flatExpandProgress by animateFloatAsState(
+            targetValue = if (isFlatExpanded) 1f else 0f,
+            animationSpec = EtaMotion.tweenBase(),
+            label = "flat_input_expand_progress",
+        )
         val flatCornerRadius by animateDpAsState(
             targetValue = if (isFlatExpanded) 24.dp else 28.dp,
             animationSpec = tween(durationMillis = 160),
@@ -634,7 +642,9 @@ internal fun AgentChatInputBar(
                         .animateContentSize(
                             // 高度动画不带回弹：弹簧过冲会表现为输入框“抽搐”。
                             animationSpec = EtaMotion.tweenBase(),
-                            alignment = Alignment.TopStart,
+                            // 收起时保持垂直居中，按钮不会钉在未缩完的旧高度顶部「往上跑」；
+                            // 展开时 TopStart 保证多行文本始终完整可见。
+                            alignment = if (isFlatExpanded) Alignment.TopStart else Alignment.CenterStart,
                         )
                         .padding(
                             horizontal = if (isFlatExpanded) 10.dp else 8.dp,
@@ -891,31 +901,34 @@ internal fun AgentChatInputBar(
                     val loose = constraints.copy(minWidth = 0, minHeight = 0)
                     val leftPlaceable = measurables[1].measure(loose)
                     val rightPlaceable = measurables[2].measure(loose)
-                    if (!isFlatExpanded) {
-                        val inputWidth = (maxW - leftPlaceable.width - rightPlaceable.width).coerceAtLeast(0)
-                        val inputPlaceable = measurables[0].measure(
-                            constraints.copy(minWidth = inputWidth, maxWidth = inputWidth, minHeight = 0),
+                    // 收起（单行居中）↔ 展开（输入在上、操作在下）连续插值：
+                    // 输入槽宽度、总高与三个槽位位置都随进度过渡，收起不再瞬间切换排布。
+                    val p = flatExpandProgress.coerceIn(0f, 1f)
+                    val collapsedInputWidth = (maxW - leftPlaceable.width - rightPlaceable.width).coerceAtLeast(0)
+                    val inputWidth = (collapsedInputWidth + (maxW - collapsedInputWidth) * p + 0.5f).toInt()
+                    val inputPlaceable = measurables[0].measure(
+                        constraints.copy(minWidth = inputWidth, maxWidth = inputWidth, minHeight = 0),
+                    )
+                    val rowGap = 4.dp.roundToPx()
+                    val bottomH = maxOf(leftPlaceable.height, rightPlaceable.height)
+                    val minCollapsedHeight = 40.dp.roundToPx()
+                    val collapsedH = maxOf(minCollapsedHeight, leftPlaceable.height, inputPlaceable.height, rightPlaceable.height)
+                    val expandedH = inputPlaceable.height + rowGap + bottomH
+                    val totalH = (collapsedH + (expandedH - collapsedH) * p + 0.5f).toInt()
+                    layout(maxW, totalH) {
+                        val inputY = ((totalH - inputPlaceable.height) / 2 * (1f - p) + 0.5f).toInt()
+                        val inputX = (leftPlaceable.width * (1f - p) + 0.5f).toInt()
+                        inputPlaceable.placeRelative(inputX, inputY)
+                        val bottomY = inputPlaceable.height + rowGap
+                        val leftCollapsedY = (totalH - leftPlaceable.height) / 2
+                        val leftExpandedY = bottomY + (bottomH - leftPlaceable.height) / 2
+                        leftPlaceable.placeRelative(0, (leftCollapsedY + (leftExpandedY - leftCollapsedY) * p + 0.5f).toInt())
+                        val rightCollapsedY = (totalH - rightPlaceable.height) / 2
+                        val rightExpandedY = bottomY + (bottomH - rightPlaceable.height) / 2
+                        rightPlaceable.placeRelative(
+                            maxW - rightPlaceable.width,
+                            (rightCollapsedY + (rightExpandedY - rightCollapsedY) * p + 0.5f).toInt(),
                         )
-                        val minCollapsedHeight = 40.dp.roundToPx()
-                        val totalH = maxOf(minCollapsedHeight, leftPlaceable.height, inputPlaceable.height, rightPlaceable.height)
-                        layout(maxW, totalH) {
-                            leftPlaceable.placeRelative(0, (totalH - leftPlaceable.height) / 2)
-                            inputPlaceable.placeRelative(leftPlaceable.width, (totalH - inputPlaceable.height) / 2)
-                            rightPlaceable.placeRelative(maxW - rightPlaceable.width, (totalH - rightPlaceable.height) / 2)
-                        }
-                    } else {
-                        val inputPlaceable = measurables[0].measure(
-                            constraints.copy(minWidth = maxW, maxWidth = maxW, minHeight = 0),
-                        )
-                        val rowGap = 4.dp.roundToPx()
-                        val bottomH = maxOf(leftPlaceable.height, rightPlaceable.height)
-                        val totalH = inputPlaceable.height + rowGap + bottomH
-                        layout(maxW, totalH) {
-                            inputPlaceable.placeRelative(0, 0)
-                            val bottomY = inputPlaceable.height + rowGap
-                            leftPlaceable.placeRelative(0, bottomY + (bottomH - leftPlaceable.height) / 2)
-                            rightPlaceable.placeRelative(maxW - rightPlaceable.width, bottomY + (bottomH - rightPlaceable.height) / 2)
-                        }
                     }
                 }
             } else {
