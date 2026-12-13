@@ -268,7 +268,7 @@ internal fun AgentChatInputBar(
             .fillMaxWidth(),
     ) {
         if (recognitionEnabled) SpeechInputFeedback(dictation, holdCancelling = holdCancelling)
-        AnimatedVisibility(
+        EtaVisibility(
             visible = queuedMessages.isNotEmpty(),
             // EtaMotion：队列条自输入栏向上展开，统一底部滑入/滑出。
             enter = EtaMotion.slideInFromBottom(),
@@ -283,7 +283,7 @@ internal fun AgentChatInputBar(
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
-        AnimatedVisibility(
+        EtaVisibility(
             visible = pendingFileReferences.isNotEmpty(),
             // EtaMotion：文件附件条自输入栏向上展开，统一底部滑入/滑出。
             enter = EtaMotion.slideInFromBottom(),
@@ -296,7 +296,7 @@ internal fun AgentChatInputBar(
             )
         }
 
-        AnimatedVisibility(
+        EtaVisibility(
             visible = pendingImages.isNotEmpty(),
             // EtaMotion：图片附件条自输入栏向上展开，统一底部滑入/滑出。
             enter = EtaMotion.slideInFromBottom(),
@@ -309,7 +309,7 @@ internal fun AgentChatInputBar(
             )
         }
 
-        AnimatedVisibility(
+        EtaVisibility(
             visible = quotedMessage != null && !isEditingMessage,
             // EtaMotion：引用条自输入栏向上展开，统一底部滑入/滑出。
             enter = EtaMotion.slideInFromBottom(),
@@ -324,7 +324,7 @@ internal fun AgentChatInputBar(
             }
         }
 
-        AnimatedVisibility(
+        EtaVisibility(
             visible = isEditingMessage,
             // EtaMotion：编辑提示行随输入区展开/收起，统一底部滑入/滑出（原进入无方向）。
             enter = EtaMotion.slideInFromBottom(),
@@ -678,7 +678,7 @@ internal fun AgentChatInputBar(
                                     )
                                 }
                                 // EtaMotion：思考深度胶囊随输入展开淡入/淡出，固定 Layout 内不做尺寸动画以免测量抖动。
-                                AnimatedVisibility(
+                                EtaVisibility(
                                     visible = isFlatExpanded && availableReasoningEfforts.isNotEmpty(),
                                     enter = EtaMotion.fadeEnter(),
                                     exit = EtaMotion.fadeExit(),
@@ -780,7 +780,7 @@ internal fun AgentChatInputBar(
                                     Spacer(modifier = Modifier.width(2.dp))
                                 }
 
-                                AnimatedVisibility(
+                                EtaVisibility(
                                     visible = showStreamingSend,
                                     enter = fadeIn(tween(140)) + scaleIn(tween(160), initialScale = 0.78f) + expandHorizontally(tween(160)),
                                     exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.78f) + shrinkHorizontally(tween(140)),
@@ -993,7 +993,7 @@ internal fun AgentChatInputBar(
                             }
                         }
 
-                        AnimatedVisibility(
+                        EtaVisibility(
                             visible = showStreamingSend,
                             enter = fadeIn(tween(140)) + scaleIn(tween(160), initialScale = 0.78f) + expandHorizontally(tween(160)),
                             exit = fadeOut(tween(100)) + scaleOut(tween(120), targetScale = 0.78f) + shrinkHorizontally(tween(140)),
@@ -1471,4 +1471,31 @@ private fun QuotedMessageBar(
             )
         }
     }
+}
+
+/**
+ * 作用域安全的 AnimatedVisibility 包装。
+ *
+ * 在 Row 作用域里直接调用 AnimatedVisibility 会被解析成 RowScope.AnimatedVisibility，
+ * 隐式接收者跨越 Box/自定义 Layout 边界后 K2 报 DSL_SCOPE_VIOLATION。这里把调用放进
+ * 独立 composable，内部用全限定名调用顶层版本，参数与原 API 一致，调用点无需改动。
+ */
+@Composable
+private fun EtaVisibility(
+    visible: Boolean,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    enter: androidx.compose.animation.EnterTransition = EtaMotion.fadeEnter(),
+    exit: androidx.compose.animation.ExitTransition = EtaMotion.fadeExit(),
+    label: String = "eta_visibility",
+    content: @Composable androidx.compose.animation.AnimatedVisibilityScope.() -> Unit,
+) {
+    // EtaMotion：统一显隐过渡
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = enter,
+        exit = exit,
+        label = label,
+        content = content,
+    )
 }
