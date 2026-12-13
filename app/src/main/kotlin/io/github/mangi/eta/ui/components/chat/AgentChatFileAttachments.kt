@@ -95,6 +95,7 @@ import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.DialogActions
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -513,10 +514,8 @@ internal fun Modifier.attachmentItemEntrance(): Modifier = composed {
     LaunchedEffect(Unit) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = 420f,
-            ),
+            // EtaMotion：附件入场统一到跟手弹簧规格（略带回弹），不再另立弹簧参数。
+            animationSpec = EtaMotion.springSpec(),
         )
     }
     graphicsLayer {
