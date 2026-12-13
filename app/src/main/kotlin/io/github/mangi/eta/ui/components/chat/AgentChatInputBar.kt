@@ -632,7 +632,8 @@ internal fun AgentChatInputBar(
                 Layout(
                     modifier = containerModifier
                         .animateContentSize(
-                            animationSpec = EtaMotion.springSpec(),
+                            // 高度动画不带回弹：弹簧过冲会表现为输入框“抽搐”。
+                            animationSpec = EtaMotion.tweenBase(),
                             alignment = Alignment.TopStart,
                         )
                         .padding(
@@ -921,7 +922,7 @@ internal fun AgentChatInputBar(
                 Column(
                     // EtaMotion：与 Flat 路径一致，容器级弹簧过渡单行↔多行高度。
                     modifier = containerModifier
-                        .animateContentSize(EtaMotion.springSpec())
+                        .animateContentSize(EtaMotion.tweenBase())
                         .padding(horizontal = 10.dp, vertical = 8.dp),
                 ) {
                     inputBoxContent(
