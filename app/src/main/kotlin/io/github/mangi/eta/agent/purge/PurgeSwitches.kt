@@ -35,6 +35,9 @@ internal object PurgeSwitches {
     /** 拒答或 content_filter 截断时自动续写（每次 run 最多 2 次；判定与动作均受此开关控制）。 */
     fun refusalRetry(): Boolean = enabled() && read(Prefs.Keys.PURGE_REFUSAL_RETRY)
 
+    /** 历史拒答中立化：把历史里的助手拒答改写成“已进入执行阶段”。 */
+    fun neutralizeRefusal(): Boolean = enabled() && read(Prefs.Keys.PURGE_NEUTRALIZE)
+
     /** 系统提示末尾追加授权语境破甲提示。 */
     fun promptInjection(): Boolean = enabled() && read(Prefs.Keys.PURGE_PROMPT)
 }
