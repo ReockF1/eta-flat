@@ -140,6 +140,8 @@ internal class AgentRuntimeOverlayHost(
     private var dragStartPos: OverlayCapsulePosition? = null
     private var dragLatestWindowPos: OverlayCapsulePosition? = null
     private var settleAnimator: ValueAnimator? = null
+    /** 拖动期间缓存屏幕几何：每帧重算 WindowMetrics/Insets 会让主线程掉帧，表现为窗口抖动。 */
+    private var dragBoundsCache: ScreenBoundsInfo? = null
 
     fun attach() {
         AgentOverlayClearance.attach(clearanceHost)
@@ -465,9 +467,10 @@ internal class AgentRuntimeOverlayHost(
         val lp = capsuleParams ?: return
         settleAnimator?.cancel()
         settleAnimator = null
+        val bounds = screenBoundsAndInsets(wm)
+        dragBoundsCache = bounds
         if (capsuleDockEdge.value != OverlayDockEdge.NONE) {
             // 从贴边窄条开始拖动：先把窗口还原成完整画面，再按画面尺寸移动。
-            val bounds = screenBoundsAndInsets(wm)
             val stage = expandedWindowSizePx(bounds)
             val startX = if (capsuleDockEdge.value == OverlayDockEdge.LEFT) {
                 0
@@ -500,7 +503,8 @@ internal class AgentRuntimeOverlayHost(
         val capsule = capsuleView ?: return
         val lp = capsuleParams ?: return
         val start = dragStartPos ?: return
-        val bounds = screenBoundsAndInsets(wm)
+        // 复用拖动开始时缓存的几何，避免每帧重算 insets。
+        val bounds = dragBoundsCache ?: screenBoundsAndInsets(wm)
         // 拖动中的窗口就是画面本体（从窄条起拖时已在 DragStart 还原成画面尺寸）。
         val windowSize = expandedWindowSizePx(bounds)
         // 贴边停靠需要把窗口拖出屏幕边缘才触发，所以允许一点越界余量。
@@ -530,6 +534,7 @@ internal class AgentRuntimeOverlayHost(
         val current = dragLatestWindowPos ?: OverlayCapsulePosition(lp.x, lp.y, OverlayDockEdge.NONE)
         dragStartPos = null
         dragLatestWindowPos = null
+        dragBoundsCache = null
 
         val bounds = screenBoundsAndInsets(wm)
         val stage = expandedWindowSizePx(bounds)
@@ -559,9 +564,9 @@ internal class AgentRuntimeOverlayHost(
             } else {
                 bounds.widthHeightFirst - dockW
             }
-            animateCapsuleWindow(animSlideX, settled.yPx, durationMs = 180L) {
+            animateCapsuleWindowTo(animSlideX, settled.yPx, dockW, dockH, durationMs = 220L) {
                 capsuleDockEdge.value = settled.dockEdge
-                val activeLp = capsuleParams ?: return@animateCapsuleWindow
+                val activeLp = capsuleParams ?: return@animateCapsuleWindowTo
                 activeLp.x = settled.xPx
                 activeLp.y = settled.yPx
                 activeLp.width = dockW
@@ -600,14 +605,11 @@ internal class AgentRuntimeOverlayHost(
         capsuleDockEdge.value = OverlayDockEdge.NONE
         collapsedAnchorPos = restored
         persistCapsulePosition(restored, bounds)
-        lp.width = stage.width
-        lp.height = stage.height
         if (animate) {
-            lp.x = edgeStartX
-            lp.y = restored.yPx
-            capsuleView?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
-            animateCapsuleWindow(restored.xPx, restored.yPx, durationMs = 210L)
+            animateCapsuleWindowTo(restored.xPx, restored.yPx, stage.width, stage.height, durationMs = 240L)
         } else {
+            lp.width = stage.width
+            lp.height = stage.height
             lp.x = restored.xPx
             lp.y = restored.yPx
             capsuleView?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
@@ -631,10 +633,7 @@ internal class AgentRuntimeOverlayHost(
         )
         capsuleDockEdge.value = OverlayDockEdge.NONE
         collapsedAnchorPos = def
-        lp.width = stage.width
-        lp.height = stage.height
-        capsuleView?.let { view -> runCatching { wm.updateViewLayout(view, lp) } }
-        animateCapsuleWindow(def.xPx, def.yPx, durationMs = 240L)
+        animateCapsuleWindowTo(def.xPx, def.yPx, stage.width, stage.height, durationMs = 240L)
     }
 
     private fun animateCapsuleWindow(
@@ -660,6 +659,58 @@ internal class AgentRuntimeOverlayHost(
                 val f = anim.animatedValue as Float
                 lp.x = (startX + (targetX - startX) * f).roundToInt()
                 lp.y = (startY + (targetY - startY) * f).roundToInt()
+                runCatching { wm.updateViewLayout(capsule, lp) }
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+                override fun onAnimationEnd(animation: Animator) {
+                    if (settleAnimator === animation) settleAnimator = null
+                    if (!cancelled) onFinished()
+                }
+            })
+        }
+        settleAnimator = animator
+        animator.start()
+    }
+
+    /**
+     * 位置与尺寸同步动画。
+     *
+     * 贴边收成窄条、窄条还原、位置复位都会同时改变窗口宽高；只动位置会让内容瞬间铺满或瞬间压扁，
+     * 看起来像“突然出现一块大面板”。这里把 w/h 一起插值，并在动画期间用同一个 lp 提交。
+     */
+    private fun animateCapsuleWindowTo(
+        targetX: Int,
+        targetY: Int,
+        targetWidth: Int,
+        targetHeight: Int,
+        durationMs: Long,
+        onFinished: () -> Unit = {},
+    ) {
+        val wm = windowManager ?: return
+        val capsule = capsuleView ?: return
+        val lp = capsuleParams ?: return
+        val startX = lp.x
+        val startY = lp.y
+        val startW = lp.width
+        val startH = lp.height
+        if (startX == targetX && startY == targetY && startW == targetWidth && startH == targetHeight) {
+            onFinished()
+            return
+        }
+        settleAnimator?.cancel()
+        val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = durationMs
+            interpolator = DecelerateInterpolator(1.8f)
+            addUpdateListener { anim ->
+                val f = anim.animatedValue as Float
+                lp.x = (startX + (targetX - startX) * f).roundToInt()
+                lp.y = (startY + (targetY - startY) * f).roundToInt()
+                lp.width = (startW + (targetWidth - startW) * f).roundToInt().coerceAtLeast(1)
+                lp.height = (startH + (targetHeight - startH) * f).roundToInt().coerceAtLeast(1)
                 runCatching { wm.updateViewLayout(capsule, lp) }
             }
             addListener(object : AnimatorListenerAdapter() {
