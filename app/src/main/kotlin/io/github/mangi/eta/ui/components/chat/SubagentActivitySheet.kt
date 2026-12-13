@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassBottomSheet
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.color
@@ -318,6 +320,8 @@ private fun SubagentInspectorContent(
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = if (promptExpanded) Int.MAX_VALUE else 3,
                     overflow = TextOverflow.Ellipsis,
+                    // EtaMotion：任务指令 3 行↔全文展开高度连续过渡，消除跳变。
+                    modifier = Modifier.animateContentSize(EtaMotion.springSpec()),
                 )
             }
         }
@@ -508,8 +512,9 @@ private fun SubagentStepRow(
         }
         AnimatedVisibility(
             visible = expanded && hasDetail,
-            enter = ExpandDownEnter,
-            exit = CollapseUpExit,
+            // EtaMotion：步骤详情自标题行向下展开，统一下展开/上收起。
+            enter = EtaMotion.expandDown(),
+            exit = EtaMotion.shrinkUp(),
         ) {
             SelectionContainer {
                 Text(
