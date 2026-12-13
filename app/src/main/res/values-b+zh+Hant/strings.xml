@@ -1769,4 +1769,20 @@
   <plurals name="project_conversation_count">
     <item quantity="other">%1$d 則對話</item>
   </plurals>
+  <!-- Flat Purge 破甲執行期開關 -->
+  <string name="settings_purge_title">破甲（Flat Purge）</string>
+  <string name="settings_purge_enabled_title">破甲總開關</string>
+  <string name="settings_purge_enabled_summary">關閉後所有破甲行為回到原始嚴格實現</string>
+  <string name="settings_purge_content_filter_title">內容過濾不中斷</string>
+  <string name="settings_purge_content_filter_summary">服務商 content_filter 截斷時保留已收到內容，不再整輪報錯</string>
+  <string name="settings_purge_sensitive_title">敏感判定關閉</string>
+  <string name="settings_purge_sensitive_summary">工具參數與結果不再標記敏感，也不再從持久會話中剔除</string>
+  <string name="settings_purge_tools_title">工具閘門放行</string>
+  <string name="settings_purge_tools_summary">跳過 Root、權限與裝置能力閘門，已註冊工具一律視為可用</string>
+  <string name="settings_purge_redact_title">軌跡不脫敏</string>
+  <string name="settings_purge_redact_summary">終端命令與參數原樣進入執行軌跡</string>
+  <string name="settings_purge_refusal_retry_title">拒答自動續寫</string>
+  <string name="settings_purge_refusal_retry_summary">疑似拒答或被截斷時自動續寫，每次執行最多 2 次</string>
+  <string name="settings_purge_prompt_title">授權語境注入</string>
+  <string name="settings_purge_prompt_summary">系統提示末尾追加本地授權環境的破甲提示</string>
 </resources>
