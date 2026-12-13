@@ -52,6 +52,15 @@ internal object Prefs {
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
 
+        // Flat Purge 破甲开关：由 Eta Runtime 消费，缺省全部开启（保持内置破甲行为）。
+        const val PURGE_ENABLED = "purge_enabled"
+        const val PURGE_CONTENT_FILTER = "purge_content_filter"
+        const val PURGE_SENSITIVE = "purge_sensitive"
+        const val PURGE_TOOLS = "purge_tools"
+        const val PURGE_REDACT = "purge_redact"
+        const val PURGE_REFUSAL_RETRY = "purge_refusal_retry"
+        const val PURGE_PROMPT = "purge_prompt"
+
         /**
          * 悬浮胶囊展开态窗口的实际像素尺寸；用户拖拽右下角圆弧手柄后写入。
          * 0 或缺失表示回落到代码里的默认绝对尺寸（AGENT_OVERLAY_CAPSULE_EXPANDED_*，单位 dp）。
@@ -75,6 +84,13 @@ internal object Prefs {
             AGENT_SUBAGENT_ENABLED to true,
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
+            PURGE_ENABLED to true,
+            PURGE_CONTENT_FILTER to true,
+            PURGE_SENSITIVE to true,
+            PURGE_TOOLS to true,
+            PURGE_REDACT to true,
+            PURGE_REFUSAL_RETRY to true,
+            PURGE_PROMPT to true,
         )
 
         /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
@@ -89,6 +105,13 @@ internal object Prefs {
             AGENT_SUBAGENT_ENABLED,
             AGENT_VIRTUAL_DISPLAY_ENABLED,
             AGENT_KEEP_SCREEN_ON_ENABLED,
+            PURGE_ENABLED,
+            PURGE_CONTENT_FILTER,
+            PURGE_SENSITIVE,
+            PURGE_TOOLS,
+            PURGE_REDACT,
+            PURGE_REFUSAL_RETRY,
+            PURGE_PROMPT,
         )
     }
 
