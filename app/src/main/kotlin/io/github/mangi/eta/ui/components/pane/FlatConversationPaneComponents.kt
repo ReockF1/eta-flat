@@ -486,10 +486,6 @@ internal fun FlatConversationRow(
 }
 
 /**
- * Grok 式底部操作栏：左侧常驻圆角搜索胶囊，右侧权限与设置两个圆形按钮。
- */
-@Composable
-/**
  * 底栏两态槽位。
  *
  * 直接在 Row 作用域里写 AnimatedVisibility 会被解析成 RowScope.AnimatedVisibility，
@@ -511,6 +507,10 @@ private fun PaneBottomBarSlot(
     }
 }
 
+/**
+ * Grok 式底部操作栏：左侧常驻圆角搜索胶囊，右侧权限与设置两个圆形按钮。
+ */
+@Composable
 internal fun FlatPaneBottomBar(
     query: String,
     onSearchChange: (String) -> Unit,
