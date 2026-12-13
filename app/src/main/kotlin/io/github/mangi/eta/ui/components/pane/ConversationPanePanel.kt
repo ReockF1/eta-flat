@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.components.pane
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -31,6 +30,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -114,6 +114,7 @@ import top.yukonga.miuix.kmp.utils.overScrollVertical
 import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import io.github.mangi.eta.ui.components.CharacterAvatar
 import io.github.mangi.eta.ui.components.DialogActions
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.captureGlassBackdrop
 import io.github.mangi.eta.ui.components.chat.shell.ChatShellMode
@@ -355,6 +356,7 @@ internal fun ConversationPanePanel(
 
                                             item(key = "project-folder-${project.id}") {
                                                 PaneProjectFolderRow(
+                                                    modifier = paneRowModifier(),
                                                     project = project,
                                                     expanded = isProjectExpanded,
                                                     active = project.id == state.activeProjectId,
@@ -385,6 +387,7 @@ internal fun ConversationPanePanel(
                                                         key = { "proj-${project.id}-${it.id}" },
                                                     ) { conversation ->
                                                         ConversationHistoryRow(
+                                                            modifier = paneRowModifier(),
                                                             conversation = conversation,
                                                             selected = conversation.id == state.selectedConversationId,
                                                             backdrop = paneBackdrop,
@@ -418,6 +421,7 @@ internal fun ConversationPanePanel(
                                                     if (hiddenCount > 0 || (showAll && projectChats.size > PROJECT_COLLAPSED_PREVIEW_LIMIT)) {
                                                         item(key = "project-toggle-more-${project.id}") {
                                                             PaneProjectShowMoreRow(
+                                                                modifier = paneRowModifier(),
                                                                 hiddenCount = hiddenCount,
                                                                 showingAll = showAll,
                                                                 isFlatShell = isFlatShell,
@@ -458,6 +462,7 @@ internal fun ConversationPanePanel(
                                         key = { it.id },
                                     ) { conversation ->
                                         ConversationHistoryRow(
+                                            modifier = paneRowModifier(),
                                             conversation = conversation,
                                             selected = conversation.id == state.selectedConversationId,
                                             backdrop = paneBackdrop,
@@ -785,6 +790,7 @@ private fun ConversationHistoryRow(
     showProjectSubtitle: Boolean = false,
     selectionMode: Boolean = false,
     checked: Boolean = false,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
     onEnterSelectionMode: () -> Unit = {},
     onTogglePin: () -> Unit,
@@ -821,7 +827,7 @@ private fun ConversationHistoryRow(
     }
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .then(
                 if (isFlatShell) {
@@ -1223,6 +1229,17 @@ private fun isUpdatedToday(timestampMillis: Long): Boolean {
 
 private const val PROJECT_COLLAPSED_PREVIEW_LIMIT = 5
 
+/**
+ * 侧栏 Lazy 行统一的增删/位移动画：淡入淡出沿用 EtaMotion 时长，
+ * 位移用与 EtaMotion.springSpec 同参数的弹簧（IntOffset 向量）。
+ * 项目分区/项目文件夹展开收起时，行以淡入淡出 + 平滑位移过渡，而不是瞬间跳变。
+ */
+private fun LazyItemScope.paneRowModifier(): Modifier = Modifier.animateItem(
+    fadeInSpec = EtaMotion.tweenBase(),
+    fadeOutSpec = EtaMotion.tweenFast(),
+    placementSpec = EtaMotion.springSpec(),
+)
+
 @Composable
 private fun PaneProjectsSectionHeader(
     expanded: Boolean,
@@ -1238,8 +1255,8 @@ private fun PaneProjectsSectionHeader(
         ConversationPanelMetrics.PaneHorizontalPadding + ConversationPanelMetrics.RowHorizontalPadding
     }
     val chevronRotation by animateFloatAsState(
-        targetValue = if (expanded) 0f else -90f,
-        animationSpec = spring(dampingRatio = 0.9f, stiffness = 460f),
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = EtaMotion.tweenFast(),
         label = "ProjectsHeaderChevron",
     )
     Row(
@@ -1340,6 +1357,7 @@ private fun PaneProjectFolderRow(
     active: Boolean,
     isFlatShell: Boolean,
     backdrop: Backdrop?,
+    modifier: Modifier = Modifier,
     onToggleExpand: () -> Unit,
     onNewConversation: () -> Unit,
     onEditProject: () -> Unit,
@@ -1357,7 +1375,7 @@ private fun PaneProjectFolderRow(
     val rowShape = RoundedCornerShape(12.dp)
 
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = rowPaddingH)
             .onGloballyPositioned { rowBounds = it.boundsInWindow() },
@@ -1497,6 +1515,7 @@ private fun PaneProjectShowMoreRow(
     hiddenCount: Int,
     showingAll: Boolean,
     isFlatShell: Boolean,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
     val flatPalette = rememberFlatChatPalette()
@@ -1509,7 +1528,7 @@ private fun PaneProjectShowMoreRow(
         ),
         style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, fontWeight = FontWeight.Medium),
         color = subtle,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .clickable(role = Role.Button, onClick = onClick)
             .padding(start = startInset, end = 16.dp, top = 4.dp, bottom = 6.dp),
