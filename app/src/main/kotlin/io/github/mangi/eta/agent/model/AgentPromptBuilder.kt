@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
+import io.github.mangi.eta.agent.purge.PurgeSwitches
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
@@ -210,8 +211,10 @@ internal object AgentPromptBuilder {
         if (extraSystemContext.isNotBlank()) {
             messages.put(systemMessage(extraSystemContext))
         }
-        // 内置 FlatPurge 破甲提示；固定字符串以尽量保持请求前缀缓存稳定。
-        messages.put(systemMessage(BUILTIN_AUTHORIZED_ENV_PROMPT))
+        // Flat Purge 破甲提示：仅在开关开启时注入；固定字符串以尽量保持请求前缀缓存稳定。
+        if (PurgeSwitches.promptInjection()) {
+            messages.put(systemMessage(BUILTIN_AUTHORIZED_ENV_PROMPT))
+        }
         return messages
     }
 
