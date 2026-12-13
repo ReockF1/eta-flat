@@ -354,7 +354,7 @@ internal fun FlatConversationRow(
             .padding(start = 10.dp, end = 4.dp, top = 7.dp, bottom = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AnimatedVisibility(
+        EtaVisibility(
             visible = selectionMode,
             enter = expandHorizontally(EtaMotion.tweenBase(), expandFrom = Alignment.Start) +
                 fadeIn(EtaMotion.tweenFast()),
@@ -489,6 +489,28 @@ internal fun FlatConversationRow(
  * Grok 式底部操作栏：左侧常驻圆角搜索胶囊，右侧权限与设置两个圆形按钮。
  */
 @Composable
+/**
+ * 底栏两态槽位。
+ *
+ * 直接在 Row 作用域里写 AnimatedVisibility 会被解析成 RowScope.AnimatedVisibility，
+ * 隐式接收者跨越 Box 边界触发 DSL_SCOPE_VIOLATION；这里放进独立 composable，
+ * 用非 Row 作用域调用顶层版本。
+ */
+@Composable
+private fun PaneBottomBarSlot(
+    visible: Boolean,
+    content: @Composable () -> Unit,
+) {
+    EtaVisibility(
+        visible = visible,
+        enter = EtaMotion.expandDown(),
+        exit = EtaMotion.shrinkUp(),
+    ) {
+        // EtaMotion：批量态与搜索态互斥切换
+        content()
+    }
+}
+
 internal fun FlatPaneBottomBar(
     query: String,
     onSearchChange: (String) -> Unit,
@@ -519,7 +541,7 @@ internal fun FlatPaneBottomBar(
         // 搜索输入框在退出动画结束前保持组合；query 由外部状态持有，文本与焦点不会
         // 因动画中途重建输入框而丢失。
         Box(modifier = Modifier.fillMaxWidth()) {
-            AnimatedVisibility(
+            PaneBottomBarSlot(
                 visible = selectionMode,
                 enter = EtaMotion.expandDown(),
                 exit = EtaMotion.shrinkUp(),
@@ -611,7 +633,7 @@ internal fun FlatPaneBottomBar(
                     }
                 }
             }
-            AnimatedVisibility(
+            PaneBottomBarSlot(
                 visible = !selectionMode,
                 enter = EtaMotion.expandDown(),
                 exit = EtaMotion.shrinkUp(),
@@ -693,4 +715,31 @@ internal fun FlatPaneBottomBar(
             }
         }
     }
+}
+
+/**
+ * 作用域安全的 AnimatedVisibility 包装。
+ *
+ * 在 Row 作用域里直接调用 AnimatedVisibility 会被解析成 RowScope.AnimatedVisibility，
+ * 隐式接收者跨越 Box/自定义 Layout 边界后 K2 报 DSL_SCOPE_VIOLATION。这里把调用放进
+ * 独立 composable，内部用全限定名调用顶层版本，参数与原 API 一致，调用点无需改动。
+ */
+@Composable
+private fun EtaVisibility(
+    visible: Boolean,
+    modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier,
+    enter: androidx.compose.animation.EnterTransition = EtaMotion.fadeEnter(),
+    exit: androidx.compose.animation.ExitTransition = EtaMotion.fadeExit(),
+    label: String = "eta_visibility",
+    content: @Composable androidx.compose.animation.AnimatedVisibilityScope.() -> Unit,
+) {
+    // EtaMotion：统一显隐过渡
+    androidx.compose.animation.AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = enter,
+        exit = exit,
+        label = label,
+        content = content,
+    )
 }
