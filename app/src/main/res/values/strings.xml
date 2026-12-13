@@ -1892,4 +1892,20 @@
     <item quantity="one">%1$d chat</item>
     <item quantity="other">%1$d chats</item>
   </plurals>
+  <!-- Flat Purge runtime switches -->
+  <string name="settings_purge_title">Flat Purge</string>
+  <string name="settings_purge_enabled_title">Flat Purge master switch</string>
+  <string name="settings_purge_enabled_summary">When off, every purge behavior falls back to the original strict implementation</string>
+  <string name="settings_purge_content_filter_title">Do not abort on content filter</string>
+  <string name="settings_purge_content_filter_summary">Keep streamed content when the provider stops with content_filter instead of failing the whole run</string>
+  <string name="settings_purge_sensitive_title">Disable sensitive marking</string>
+  <string name="settings_purge_sensitive_summary">Tool arguments and results are no longer marked sensitive or stripped from the persistent session</string>
+  <string name="settings_purge_tools_title">Bypass tool gates</string>
+  <string name="settings_purge_tools_summary">Skip Root, permission and device-capability gates; every registered tool is treated as available</string>
+  <string name="settings_purge_redact_title">No trace redaction</string>
+  <string name="settings_purge_redact_summary">Terminal commands and arguments enter the run trace unredacted</string>
+  <string name="settings_purge_refusal_retry_title">Auto-continue on refusal</string>
+  <string name="settings_purge_refusal_retry_summary">Automatically continue when a refusal or truncation is detected, up to 2 times per run</string>
+  <string name="settings_purge_prompt_title">Authorized-context injection</string>
+  <string name="settings_purge_prompt_summary">Append the local authorized-environment purge prompt at the end of the system prompt</string>
 </resources>
