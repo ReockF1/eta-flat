@@ -1,17 +1,11 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -101,6 +95,7 @@ import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.app.LocalChatWallpaperBackdrop
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.plugin.PluginInstallConfirmCard
 import io.github.mangi.eta.ui.components.rememberCompositeGlassBackdrop
 import io.github.mangi.eta.ui.state.AgentConversationRevisionReducer
@@ -1437,8 +1432,9 @@ private fun AgentChatBottomBar(
         ) {
             AnimatedVisibility(
                 visible = pendingPluginInstall != null,
-                enter = fadeIn(tween(180)) + expandVertically(expandFrom = Alignment.Bottom),
-                exit = fadeOut(tween(120)) + shrinkVertically(shrinkTowards = Alignment.Bottom),
+                // EtaMotion：插件安装确认卡自输入栏向上展开，统一底部滑入/滑出。
+                enter = EtaMotion.slideInFromBottom(),
+                exit = EtaMotion.slideOutToBottom(),
             ) {
                 pendingPluginInstall?.let { pending ->
                     PluginInstallConfirmCard(
@@ -1454,17 +1450,9 @@ private fun AgentChatBottomBar(
             }
             AnimatedVisibility(
                 visible = activeTaskSnapshot != null,
-                enter = fadeIn(tween(180)) + expandVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                    expandFrom = Alignment.Bottom,
-                ),
-                exit = fadeOut(tween(120)) + shrinkVertically(
-                    animationSpec = tween(150),
-                    shrinkTowards = Alignment.Bottom,
-                ),
+                // EtaMotion：实时任务进度条自输入栏向上展开，统一底部滑入/滑出。
+                enter = EtaMotion.slideInFromBottom(),
+                exit = EtaMotion.slideOutToBottom(),
             ) {
                 activeTaskSnapshot?.let { snapshot ->
                     LiveTaskProgressBar(
@@ -1711,21 +1699,9 @@ private fun EmptyChatState(
 
             AnimatedVisibility(
                 visible = effectiveShowSuggestions && suggestions.isNotEmpty(),
-                enter = fadeIn(
-                    animationSpec = tween(durationMillis = 220)
-                ) + slideInVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                    initialOffsetY = { it / 3 },
-                ),
-                exit = fadeOut(
-                    animationSpec = tween(durationMillis = 130)
-                ) + slideOutVertically(
-                    animationSpec = tween(durationMillis = 180),
-                    targetOffsetY = { it / 4 },
-                ),
+                // EtaMotion：空态建议面板自下方滑入/滑出，与输入区面板同一节奏。
+                enter = EtaMotion.slideInFromBottom(),
+                exit = EtaMotion.slideOutToBottom(),
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 20.dp),
@@ -1895,17 +1871,9 @@ private fun FlatEmptyChatState(
 
             AnimatedVisibility(
                 visible = showSuggestions,
-                enter = fadeIn(tween(200)) + slideInVertically(
-                    animationSpec = spring(
-                        dampingRatio = Spring.DampingRatioNoBouncy,
-                        stiffness = Spring.StiffnessMediumLow,
-                    ),
-                    initialOffsetY = { it / 4 },
-                ),
-                exit = fadeOut(tween(120)) + slideOutVertically(
-                    animationSpec = tween(160),
-                    targetOffsetY = { it / 5 },
-                ),
+                // EtaMotion：Flat 空态建议面板自下方滑入/滑出，与输入区面板同一节奏。
+                enter = EtaMotion.slideInFromBottom(),
+                exit = EtaMotion.slideOutToBottom(),
             ) {
                 Column(
                     modifier = Modifier.padding(top = 18.dp),
