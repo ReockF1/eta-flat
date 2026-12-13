@@ -52,6 +52,13 @@ internal object Prefs {
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
 
+        /**
+         * 悬浮胶囊展开态窗口的实际像素尺寸；用户拖拽右下角圆弧手柄后写入。
+         * 0 或缺失表示回落到代码里的默认绝对尺寸（AGENT_OVERLAY_CAPSULE_EXPANDED_*，单位 dp）。
+         */
+        const val AGENT_OVERLAY_CAPSULE_WIDTH_PX = "agent_overlay_capsule_width_px"
+        const val AGENT_OVERLAY_CAPSULE_HEIGHT_PX = "agent_overlay_capsule_height_px"
+
         /** 全部布尔开关及其默认值。 */
         val BOOLEAN_DEFAULTS: Map<String, Boolean> = mapOf(
             POWER_KEY_TAKEOVER to false,
