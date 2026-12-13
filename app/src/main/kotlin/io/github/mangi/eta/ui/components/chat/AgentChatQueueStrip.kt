@@ -2,11 +2,6 @@ package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -49,6 +44,7 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
 import top.yukonga.miuix.kmp.theme.MiuixTheme
+import io.github.mangi.eta.ui.components.EtaMotion
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.label
 import androidx.compose.runtime.getValue
@@ -83,7 +79,8 @@ internal fun AgentChatQueueStrip(
     }
     val chevronRotation by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
-        animationSpec = tween(durationMillis = 180),
+        // EtaMotion：展开箭头旋转统一到 BASE 节奏。
+        animationSpec = EtaMotion.tweenBase(),
         label = "queue_chevron",
     )
     val first = queuedMessages.first()
@@ -170,8 +167,9 @@ internal fun AgentChatQueueStrip(
 
         AnimatedVisibility(
             visible = expanded && hasMultiple,
-            enter = fadeIn(tween(150)) + expandVertically(tween(180)),
-            exit = fadeOut(tween(110)) + shrinkVertically(tween(150)),
+            // EtaMotion：队列明细自胶囊标题行向下展开，统一下展开/上收起。
+            enter = EtaMotion.expandDown(),
+            exit = EtaMotion.shrinkUp(),
         ) {
             Column(
                 modifier = Modifier
