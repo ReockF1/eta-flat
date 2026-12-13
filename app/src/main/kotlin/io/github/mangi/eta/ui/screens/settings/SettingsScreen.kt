@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.AccessibilityNew
 import androidx.compose.material.icons.rounded.AccountTree
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.BugReport
 import androidx.compose.material.icons.rounded.Build
@@ -74,9 +75,11 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PictureInPictureAlt
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Psychology
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.SportsBar
 import androidx.compose.material.icons.rounded.SupportAgent
 import androidx.compose.material.icons.rounded.SwipeUp
@@ -84,6 +87,7 @@ import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material.icons.rounded.TravelExplore
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -904,6 +908,13 @@ private fun SettingsPageContent(
     val aboutDonateSummary = stringResource(R.string.about_donate_summary)
     val selfHelpDoctorTitle = stringResource(R.string.self_help_doctor_title)
     val selfHelpDoctorSummary = stringResource(R.string.self_help_doctor_summary)
+    val purgeEnabledTitle = stringResource(R.string.settings_purge_enabled_title)
+    val purgeContentFilterTitle = stringResource(R.string.settings_purge_content_filter_title)
+    val purgeSensitiveTitle = stringResource(R.string.settings_purge_sensitive_title)
+    val purgeToolsTitle = stringResource(R.string.settings_purge_tools_title)
+    val purgeRedactTitle = stringResource(R.string.settings_purge_redact_title)
+    val purgeRefusalRetryTitle = stringResource(R.string.settings_purge_refusal_retry_title)
+    val purgePromptTitle = stringResource(R.string.settings_purge_prompt_title)
 
     val allSections = buildList {
         add(
@@ -1093,6 +1104,91 @@ private fun SettingsPageContent(
                             title = linuxEnvTitle,
                             startAction = { SettingsIcon(Icons.Rounded.Inventory2) },
                             onClick = { onNavigate(AppRoute.LinuxEnvironment) },
+                        )
+                    },
+                ),
+            ),
+        )
+        add(
+            SettingsSectionSpec(
+                key = "section_purge",
+                title = stringResource(R.string.settings_purge_title),
+                rows = listOf(
+                    SettingsRowSpec(listOf(purgeEnabledTitle, "破甲", "purge", "总开关")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeEnabledTitle,
+                            summary = stringResource(R.string.settings_purge_enabled_summary),
+                            key = Prefs.Keys.PURGE_ENABLED,
+                            icon = Icons.Rounded.Bolt,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgeContentFilterTitle, "内容过滤", "content_filter", "截断")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeContentFilterTitle,
+                            summary = stringResource(R.string.settings_purge_content_filter_summary),
+                            key = Prefs.Keys.PURGE_CONTENT_FILTER,
+                            icon = Icons.Rounded.Shield,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgeSensitiveTitle, "敏感", "脱敏", "会话")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeSensitiveTitle,
+                            summary = stringResource(R.string.settings_purge_sensitive_summary),
+                            key = Prefs.Keys.PURGE_SENSITIVE,
+                            icon = Icons.Rounded.VisibilityOff,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgeToolsTitle, "工具", "闸门", "权限")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeToolsTitle,
+                            summary = stringResource(R.string.settings_purge_tools_summary),
+                            key = Prefs.Keys.PURGE_TOOLS,
+                            icon = Icons.Rounded.Lock,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgeRedactTitle, "轨迹", "脱敏", "命令")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeRedactTitle,
+                            summary = stringResource(R.string.settings_purge_redact_summary),
+                            key = Prefs.Keys.PURGE_REDACT,
+                            icon = Icons.Rounded.Code,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgeRefusalRetryTitle, "拒答", "续写", "重试")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgeRefusalRetryTitle,
+                            summary = stringResource(R.string.settings_purge_refusal_retry_summary),
+                            key = Prefs.Keys.PURGE_REFUSAL_RETRY,
+                            icon = Icons.Rounded.Refresh,
+                            history = enhancementHistory,
+                        )
+                    },
+                    SettingsRowSpec(listOf(purgePromptTitle, "授权", "语境", "注入", "提示词")) {
+                        SwitchPref(
+                            context = context,
+                            prefs = agentPrefs,
+                            title = purgePromptTitle,
+                            summary = stringResource(R.string.settings_purge_prompt_summary),
+                            key = Prefs.Keys.PURGE_PROMPT,
+                            icon = Icons.Rounded.Psychology,
+                            history = enhancementHistory,
                         )
                     },
                 ),
